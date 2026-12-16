@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SpotBugs + FindSecBugs exclusions. Every entry names its classes and bug pattern and says why it is safe.
+  Adding, widening or removing an entry is an approval gate (see AGENTS.md).
+-->
+<FindBugsFilter>
+    <!-- Plain Modbus has no encryption by design. The TLS transport is the separate, secure option. -->
+    <Match>
+        <Class name="com.monindo.protocol.modbus.serial.SocketSerialChannel"/>
+        <Bug pattern="UNENCRYPTED_SOCKET"/>
+    </Match>
+    <!-- The class exists to hold and use the caller's stream, socket or channel. A copy is not possible. -->
+    <Match>
+        <Class name="com.monindo.protocol.modbus.transport.MbapStream"/>
+        <Bug pattern="EI_EXPOSE_REP2"/>
+    </Match>
+    <!-- The class exists to hold and use the caller's stream, socket or channel. A copy is not possible. -->
+    <Match>
+        <Class name="com.monindo.protocol.modbus.transport.SerialLink"/>
+        <Bug pattern="EI_EXPOSE_REP2"/>
+    </Match>
+</FindBugsFilter>

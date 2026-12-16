@@ -1,0 +1,40 @@
+{
+ "exception_codes": [
+  {
+   "code": 1,
+   "name": "IllegalFunction"
+  },
+  {
+   "code": 2,
+   "name": "IllegalDataAddress"
+  },
+  {
+   "code": 3,
+   "name": "IllegalDataValue"
+  },
+  {
+   "code": 4,
+   "name": "ServerDeviceFailure"
+  },
+  {
+   "code": 5,
+   "name": "Acknowledge"
+  },
+  {
+   "code": 6,
+   "name": "ServerDeviceBusy"
+  },
+  {
+   "code": 8,
+   "name": "MemoryParityError"
+  },
+  {
+   "code": 10,
+   "name": "GatewayPathUnavailable"
+  },
+  {
+   "code": 11,
+   "name": "GatewayTargetDeviceFailedToRespond"
+  }
+ ]
+}

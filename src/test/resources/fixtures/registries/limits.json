@@ -1,0 +1,21 @@
+{
+ "limits": {
+  "pdu_max_bytes": 253,
+  "tcp_adu_max_bytes": 260,
+  "rtu_adu_max_bytes": 256,
+  "ascii_adu_max_chars": 513,
+  "mbap_header_bytes": 7,
+  "tcp_port": 502,
+  "tls_port": 802,
+  "serial_slave_address": [
+   1,
+   247
+  ],
+  "broadcast_address": 0,
+  "file_record_number": [
+   0,
+   9999
+  ],
+  "role_oid": "1.3.6.1.4.1.50316.802.1"
+ }
+}

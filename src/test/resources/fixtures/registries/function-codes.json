@@ -1,0 +1,243 @@
+{
+ "function_codes": [
+  {
+   "code": 1,
+   "name": "ReadCoils",
+   "access": "read",
+   "serial_only": false,
+   "section": "6.1",
+   "limits": {
+    "quantity": [
+     1,
+     2000
+    ]
+   }
+  },
+  {
+   "code": 2,
+   "name": "ReadDiscreteInputs",
+   "access": "read",
+   "serial_only": false,
+   "section": "6.2",
+   "limits": {
+    "quantity": [
+     1,
+     2000
+    ]
+   }
+  },
+  {
+   "code": 3,
+   "name": "ReadHoldingRegisters",
+   "access": "read",
+   "serial_only": false,
+   "section": "6.3",
+   "limits": {
+    "quantity": [
+     1,
+     125
+    ]
+   }
+  },
+  {
+   "code": 4,
+   "name": "ReadInputRegisters",
+   "access": "read",
+   "serial_only": false,
+   "section": "6.4",
+   "limits": {
+    "quantity": [
+     1,
+     125
+    ]
+   }
+  },
+  {
+   "code": 5,
+   "name": "WriteSingleCoil",
+   "access": "write",
+   "serial_only": false,
+   "section": "6.5",
+   "limits": {}
+  },
+  {
+   "code": 6,
+   "name": "WriteSingleRegister",
+   "access": "write",
+   "serial_only": false,
+   "section": "6.6",
+   "limits": {}
+  },
+  {
+   "code": 7,
+   "name": "ReadExceptionStatus",
+   "access": "read",
+   "serial_only": true,
+   "section": "6.7",
+   "limits": {}
+  },
+  {
+   "code": 8,
+   "name": "Diagnostics",
+   "access": "control",
+   "serial_only": true,
+   "section": "6.8",
+   "limits": {}
+  },
+  {
+   "code": 11,
+   "name": "GetCommEventCounter",
+   "access": "read",
+   "serial_only": true,
+   "section": "6.9",
+   "limits": {}
+  },
+  {
+   "code": 12,
+   "name": "GetCommEventLog",
+   "access": "read",
+   "serial_only": true,
+   "section": "6.10",
+   "limits": {}
+  },
+  {
+   "code": 15,
+   "name": "WriteMultipleCoils",
+   "access": "write",
+   "serial_only": false,
+   "section": "6.11",
+   "limits": {
+    "quantity": [
+     1,
+     1968
+    ]
+   }
+  },
+  {
+   "code": 16,
+   "name": "WriteMultipleRegisters",
+   "access": "write",
+   "serial_only": false,
+   "section": "6.12",
+   "limits": {
+    "quantity": [
+     1,
+     123
+    ]
+   }
+  },
+  {
+   "code": 17,
+   "name": "ReportServerId",
+   "access": "read",
+   "serial_only": true,
+   "section": "6.13",
+   "limits": {}
+  },
+  {
+   "code": 20,
+   "name": "ReadFileRecord",
+   "access": "read",
+   "serial_only": false,
+   "section": "6.14",
+   "limits": {
+    "byte_count": [
+     7,
+     245
+    ]
+   }
+  },
+  {
+   "code": 21,
+   "name": "WriteFileRecord",
+   "access": "write",
+   "serial_only": false,
+   "section": "6.15",
+   "limits": {
+    "byte_count": [
+     9,
+     251
+    ]
+   }
+  },
+  {
+   "code": 22,
+   "name": "MaskWriteRegister",
+   "access": "write",
+   "serial_only": false,
+   "section": "6.16",
+   "limits": {}
+  },
+  {
+   "code": 23,
+   "name": "ReadWriteMultipleRegisters",
+   "access": "write",
+   "serial_only": false,
+   "section": "6.17",
+   "limits": {
+    "read_quantity": [
+     1,
+     125
+    ],
+    "write_quantity": [
+     1,
+     121
+    ]
+   }
+  },
+  {
+   "code": 24,
+   "name": "ReadFifoQueue",
+   "access": "read",
+   "serial_only": false,
+   "section": "6.18",
+   "limits": {
+    "fifo_count": [
+     0,
+     31
+    ]
+   }
+  },
+  {
+   "code": 43,
+   "name": "EncapsulatedInterfaceTransport",
+   "access": "read",
+   "serial_only": false,
+   "section": "6.19",
+   "limits": {}
+  }
+ ],
+ "user_defined_ranges": [
+  [
+   65,
+   72
+  ],
+  [
+   100,
+   110
+  ]
+ ],
+ "reserved": [
+  9,
+  10,
+  13,
+  14,
+  41,
+  42,
+  90,
+  91,
+  125,
+  126,
+  127
+ ],
+ "mei_types": [
+  {
+   "type": 13,
+   "name": "CanOpenGeneralReference"
+  },
+  {
+   "type": 14,
+   "name": "ReadDeviceIdentification"
+  }
+ ]
+}

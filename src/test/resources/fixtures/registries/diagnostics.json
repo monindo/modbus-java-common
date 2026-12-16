@@ -1,0 +1,64 @@
+{
+ "sub_functions": [
+  {
+   "code": 0,
+   "name": "ReturnQueryData"
+  },
+  {
+   "code": 1,
+   "name": "RestartCommunicationsOption"
+  },
+  {
+   "code": 2,
+   "name": "ReturnDiagnosticRegister"
+  },
+  {
+   "code": 3,
+   "name": "ChangeAsciiInputDelimiter"
+  },
+  {
+   "code": 4,
+   "name": "ForceListenOnlyMode"
+  },
+  {
+   "code": 10,
+   "name": "ClearCountersAndDiagnosticRegister"
+  },
+  {
+   "code": 11,
+   "name": "ReturnBusMessageCount"
+  },
+  {
+   "code": 12,
+   "name": "ReturnBusCommunicationErrorCount"
+  },
+  {
+   "code": 13,
+   "name": "ReturnBusExceptionErrorCount"
+  },
+  {
+   "code": 14,
+   "name": "ReturnServerMessageCount"
+  },
+  {
+   "code": 15,
+   "name": "ReturnServerNoResponseCount"
+  },
+  {
+   "code": 16,
+   "name": "ReturnServerNakCount"
+  },
+  {
+   "code": 17,
+   "name": "ReturnServerBusyCount"
+  },
+  {
+   "code": 18,
+   "name": "ReturnBusCharacterOverrunCount"
+  },
+  {
+   "code": 20,
+   "name": "ClearOverrunCounterAndFlag"
+  }
+ ]
+}

@@ -1,0 +1,329 @@
+{
+ "valid": [
+  {
+   "id": "read-coils",
+   "section": "6.1",
+   "request": {
+    "pdu": "0100130013",
+    "tcp": "000100000006FF0100130013",
+    "rtu": "0101001300138C02",
+    "ascii": ":010100130013D8\r\n"
+   },
+   "response": {
+    "pdu": "0103CD6B05",
+    "tcp": "000100000006FF0103CD6B05",
+    "rtu": "010103CD6B054282",
+    "ascii": ":010103CD6B05BE\r\n"
+   }
+  },
+  {
+   "id": "read-discrete-inputs",
+   "section": "6.2",
+   "request": {
+    "pdu": "0200C40016",
+    "tcp": "000100000006FF0200C40016",
+    "rtu": "010200C40016B839",
+    "ascii": ":010200C4001623\r\n"
+   },
+   "response": {
+    "pdu": "0203ACDB35",
+    "tcp": "000100000006FF0203ACDB35",
+    "rtu": "010203ACDB352288",
+    "ascii": ":010203ACDB353E\r\n"
+   }
+  },
+  {
+   "id": "read-holding-registers",
+   "section": "6.3",
+   "request": {
+    "pdu": "03006B0003",
+    "tcp": "000100000006FF03006B0003",
+    "rtu": "0103006B00037417",
+    "ascii": ":0103006B00038E\r\n"
+   },
+   "response": {
+    "pdu": "0306022B00000064",
+    "tcp": "000100000009FF0306022B00000064",
+    "rtu": "010306022B00000064057A",
+    "ascii": ":010306022B0000006465\r\n"
+   }
+  },
+  {
+   "id": "read-input-registers",
+   "section": "6.4",
+   "request": {
+    "pdu": "0400080001",
+    "tcp": "000100000006FF0400080001",
+    "rtu": "010400080001B008",
+    "ascii": ":010400080001F2\r\n"
+   },
+   "response": {
+    "pdu": "0402000A",
+    "tcp": "000100000005FF0402000A",
+    "rtu": "010402000A3937",
+    "ascii": ":010402000AEF\r\n"
+   }
+  },
+  {
+   "id": "write-single-coil",
+   "section": "6.5",
+   "request": {
+    "pdu": "0500ACFF00",
+    "tcp": "000100000006FF0500ACFF00",
+    "rtu": "010500ACFF004C1B",
+    "ascii": ":010500ACFF004F\r\n"
+   },
+   "response": {
+    "pdu": "0500ACFF00",
+    "tcp": "000100000006FF0500ACFF00",
+    "rtu": "010500ACFF004C1B",
+    "ascii": ":010500ACFF004F\r\n"
+   }
+  },
+  {
+   "id": "write-single-register",
+   "section": "6.6",
+   "request": {
+    "pdu": "0600010003",
+    "tcp": "000100000006FF0600010003",
+    "rtu": "010600010003980B",
+    "ascii": ":010600010003F5\r\n"
+   },
+   "response": {
+    "pdu": "0600010003",
+    "tcp": "000100000006FF0600010003",
+    "rtu": "010600010003980B",
+    "ascii": ":010600010003F5\r\n"
+   }
+  },
+  {
+   "id": "read-exception-status",
+   "section": "6.7",
+   "request": {
+    "pdu": "07",
+    "tcp": "000100000002FF07",
+    "rtu": "010741E2",
+    "ascii": ":0107F8\r\n"
+   },
+   "response": {
+    "pdu": "076D",
+    "tcp": "000100000003FF076D",
+    "rtu": "01076DE3DD",
+    "ascii": ":01076D8B\r\n"
+   }
+  },
+  {
+   "id": "diagnostics-return-query-data",
+   "section": "6.8",
+   "request": {
+    "pdu": "080000A537",
+    "tcp": "000100000006FF080000A537",
+    "rtu": "01080000A537DA8D",
+    "ascii": ":01080000A5371B\r\n"
+   },
+   "response": {
+    "pdu": "080000A537",
+    "tcp": "000100000006FF080000A537",
+    "rtu": "01080000A537DA8D",
+    "ascii": ":01080000A5371B\r\n"
+   }
+  },
+  {
+   "id": "get-comm-event-counter",
+   "section": "6.9",
+   "request": {
+    "pdu": "0B",
+    "tcp": "000100000002FF0B",
+    "rtu": "010B41E7",
+    "ascii": ":010BF4\r\n"
+   },
+   "response": {
+    "pdu": "0BFFFF0108",
+    "tcp": "000100000006FF0BFFFF0108",
+    "rtu": "010BFFFF0108A479",
+    "ascii": ":010BFFFF0108ED\r\n"
+   }
+  },
+  {
+   "id": "get-comm-event-log",
+   "section": "6.10",
+   "request": {
+    "pdu": "0C",
+    "tcp": "000100000002FF0C",
+    "rtu": "010C0025",
+    "ascii": ":010CF3\r\n"
+   },
+   "response": {
+    "pdu": "0C080000010801212000",
+    "tcp": "00010000000BFF0C080000010801212000",
+    "rtu": "010C0800000108012120000DC1",
+    "ascii": ":010C080000010801212000A0\r\n"
+   }
+  },
+  {
+   "id": "write-multiple-coils",
+   "section": "6.11",
+   "request": {
+    "pdu": "0F0013000A02CD01",
+    "tcp": "000100000009FF0F0013000A02CD01",
+    "rtu": "010F0013000A02CD0172CB",
+    "ascii": ":010F0013000A02CD0103\r\n"
+   },
+   "response": {
+    "pdu": "0F0013000A",
+    "tcp": "000100000006FF0F0013000A",
+    "rtu": "010F0013000A2409",
+    "ascii": ":010F0013000AD3\r\n"
+   }
+  },
+  {
+   "id": "write-multiple-registers",
+   "section": "6.12",
+   "request": {
+    "pdu": "100001000204000A0102",
+    "tcp": "00010000000BFF100001000204000A0102",
+    "rtu": "01100001000204000A01029230",
+    "ascii": ":01100001000204000A0102DB\r\n"
+   },
+   "response": {
+    "pdu": "1000010002",
+    "tcp": "000100000006FF1000010002",
+    "rtu": "0110000100021008",
+    "ascii": ":011000010002EC\r\n"
+   }
+  },
+  {
+   "id": "read-file-record",
+   "section": "6.14",
+   "request": {
+    "pdu": "140E0600040001000206000300090002",
+    "tcp": "000100000011FF140E0600040001000206000300090002",
+    "rtu": "01140E0600040001000206000300090002F4FD",
+    "ascii": ":01140E0600040001000206000300090002BC\r\n"
+   },
+   "response": {
+    "pdu": "140C05060DFE0020050633CD0040",
+    "tcp": "00010000000FFF140C05060DFE0020050633CD0040",
+    "rtu": "01140C05060DFE0020050633CD004079A1",
+    "ascii": ":01140C05060DFE0020050633CD00405E\r\n"
+   }
+  },
+  {
+   "id": "write-file-record",
+   "section": "6.15",
+   "request": {
+    "pdu": "150D0600040007000306AF04BE100D",
+    "tcp": "000100000010FF150D0600040007000306AF04BE100D",
+    "rtu": "01150D0600040007000306AF04BE100DD60B",
+    "ascii": ":01150D0600040007000306AF04BE100D35\r\n"
+   },
+   "response": {
+    "pdu": "150D0600040007000306AF04BE100D",
+    "tcp": "000100000010FF150D0600040007000306AF04BE100D",
+    "rtu": "01150D0600040007000306AF04BE100DD60B",
+    "ascii": ":01150D0600040007000306AF04BE100D35\r\n"
+   }
+  },
+  {
+   "id": "mask-write-register",
+   "section": "6.16",
+   "request": {
+    "pdu": "16000400F20025",
+    "tcp": "000100000008FF16000400F20025",
+    "rtu": "0116000400F2002567EE",
+    "ascii": ":0116000400F20025CE\r\n"
+   },
+   "response": {
+    "pdu": "16000400F20025",
+    "tcp": "000100000008FF16000400F20025",
+    "rtu": "0116000400F2002567EE",
+    "ascii": ":0116000400F20025CE\r\n"
+   }
+  },
+  {
+   "id": "read-write-multiple-registers",
+   "section": "6.17",
+   "request": {
+    "pdu": "1700030006000E00030600FF00FF00FF",
+    "tcp": "000100000011FF1700030006000E00030600FF00FF00FF",
+    "rtu": "011700030006000E00030600FF00FF00FF4691",
+    "ascii": ":011700030006000E00030600FF00FF00FFCB\r\n"
+   },
+   "response": {
+    "pdu": "170C00FE0ACD00010003000D00FF",
+    "tcp": "00010000000FFF170C00FE0ACD00010003000D00FF",
+    "rtu": "01170C00FE0ACD00010003000D00FF1D79",
+    "ascii": ":01170C00FE0ACD00010003000D00FFF7\r\n"
+   }
+  },
+  {
+   "id": "read-fifo-queue",
+   "section": "6.18",
+   "request": {
+    "pdu": "1804DE",
+    "tcp": "000100000004FF1804DE",
+    "rtu": "011804DE0347",
+    "ascii": ":011804DE05\r\n"
+   },
+   "response": {
+    "pdu": "180006000201B81284",
+    "tcp": "00010000000AFF180006000201B81284",
+    "rtu": "01180006000201B812841918",
+    "ascii": ":01180006000201B8128490\r\n"
+   }
+  },
+  {
+   "id": "exception-response",
+   "section": "7",
+   "request": {
+    "pdu": "0104A10001",
+    "tcp": "000100000006FF0104A10001",
+    "rtu": "010104A10001AD18",
+    "ascii": ":010104A1000158\r\n"
+   },
+   "response": {
+    "pdu": "8102",
+    "tcp": "000100000003FF8102",
+    "rtu": "018102C191",
+    "ascii": ":0181027C\r\n"
+   }
+  }
+ ],
+ "invalid": [
+  {
+   "id": "read-coils-quantity-0",
+   "request": "0100000000",
+   "exception": 3
+  },
+  {
+   "id": "read-coils-quantity-2001",
+   "request": "01000007D1",
+   "exception": 3
+  },
+  {
+   "id": "read-holding-quantity-126",
+   "request": "030000007E",
+   "exception": 3
+  },
+  {
+   "id": "read-holding-past-65535",
+   "request": "03FFFF0002",
+   "exception": 2
+  },
+  {
+   "id": "write-single-coil-bad-value",
+   "request": "0500000001",
+   "exception": 3
+  },
+  {
+   "id": "write-multiple-registers-byte-count",
+   "request": "100000000203000A01",
+   "exception": 3
+  },
+  {
+   "id": "unknown-function",
+   "request": "41",
+   "exception": 1
+  }
+ ]
+}

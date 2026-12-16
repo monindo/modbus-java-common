@@ -1,0 +1,256 @@
+{
+ "scenarios": [
+  {
+   "id": "BITS-001",
+   "peer_under_test": "server",
+   "stimulus": "Read 1, 8, 9 and 2000 coils.",
+   "expected": "Correct packing, zero padding and byte count.",
+   "status": "NOT_RUN"
+  },
+  {
+   "id": "BITS-002",
+   "peer_under_test": "server",
+   "stimulus": "Write coil with 0xFF00, 0x0000 and 0x0001.",
+   "expected": "Echo, echo, then exception 03 with the coil unchanged.",
+   "status": "NOT_RUN"
+  },
+  {
+   "id": "BITS-003",
+   "peer_under_test": "server",
+   "stimulus": "Write 1, 10 and 1968 coils.",
+   "expected": "Response gives start and quantity; values read back.",
+   "status": "NOT_RUN"
+  },
+  {
+   "id": "REG-001",
+   "peer_under_test": "server",
+   "stimulus": "Read 1 and 125 holding and input registers.",
+   "expected": "Byte count is twice the quantity.",
+   "status": "NOT_RUN"
+  },
+  {
+   "id": "REG-002",
+   "peer_under_test": "server",
+   "stimulus": "Write one register and 123 registers.",
+   "expected": "Echo or start and quantity; values read back.",
+   "status": "NOT_RUN"
+  },
+  {
+   "id": "REG-003",
+   "peer_under_test": "server",
+   "stimulus": "Mask write on a known value.",
+   "expected": "Value follows the AND/OR formula; echo.",
+   "status": "NOT_RUN"
+  },
+  {
+   "id": "REG-004",
+   "peer_under_test": "server",
+   "stimulus": "Read/write with overlapping ranges.",
+   "expected": "The read returns the newly written values.",
+   "status": "NOT_RUN"
+  },
+  {
+   "id": "REG-005",
+   "peer_under_test": "server",
+   "stimulus": "Read a FIFO with 0, 31 and 32 queued registers.",
+   "expected": "Count 0, count 31, then exception 03.",
+   "status": "NOT_RUN"
+  },
+  {
+   "id": "FILE-001",
+   "peer_under_test": "server",
+   "stimulus": "Read and write two record groups.",
+   "expected": "Data and echo as in the standard.",
+   "status": "NOT_RUN"
+  },
+  {
+   "id": "PDU-001",
+   "peer_under_test": "server",
+   "stimulus": "Unsupported function code.",
+   "expected": "Function code + 0x80 and exception 01.",
+   "status": "NOT_RUN"
+  },
+  {
+   "id": "PDU-002",
+   "peer_under_test": "server",
+   "stimulus": "Quantity 0 and maximum + 1 for each function.",
+   "expected": "Exception 03.",
+   "status": "NOT_RUN"
+  },
+  {
+   "id": "PDU-003",
+   "peer_under_test": "server",
+   "stimulus": "Range that ends past the data model.",
+   "expected": "Exception 02.",
+   "status": "NOT_RUN"
+  },
+  {
+   "id": "PDU-004",
+   "peer_under_test": "server",
+   "stimulus": "Request with a wrong quantity and a wrong address.",
+   "expected": "Exception 03, not 02.",
+   "status": "NOT_RUN"
+  },
+  {
+   "id": "PDU-005",
+   "peer_under_test": "server",
+   "stimulus": "Backend failure during execution.",
+   "expected": "Exception 04.",
+   "status": "NOT_RUN"
+  },
+  {
+   "id": "DIAG-001",
+   "peer_under_test": "server",
+   "stimulus": "Loopback, restart, listen-only, then restart.",
+   "expected": "Silence in listen-only mode; recovery after restart.",
+   "status": "NOT_RUN"
+  },
+  {
+   "id": "DIAG-002",
+   "peer_under_test": "server",
+   "stimulus": "Send bad CRC, short frame and broadcast, then read counters.",
+   "expected": "Counters increase as specified.",
+   "status": "NOT_RUN"
+  },
+  {
+   "id": "DIAG-003",
+   "peer_under_test": "server",
+   "stimulus": "Read event counter, event log, exception status and server id.",
+   "expected": "Formats as specified.",
+   "status": "NOT_RUN"
+  },
+  {
+   "id": "MEI-001",
+   "peer_under_test": "server",
+   "stimulus": "Stream and individual identification, unknown object, bad code.",
+   "expected": "Restart at object 0, exception 02, exception 03.",
+   "status": "NOT_RUN"
+  },
+  {
+   "id": "MEI-002",
+   "peer_under_test": "server",
+   "stimulus": "Identification larger than one PDU.",
+   "expected": "More Follows and next object id; no split object.",
+   "status": "NOT_RUN"
+  },
+  {
+   "id": "MBAP-001",
+   "peer_under_test": "server",
+   "stimulus": "Pipelined requests with distinct transaction and unit ids.",
+   "expected": "Each response copies both ids.",
+   "status": "NOT_RUN"
+  },
+  {
+   "id": "MBAP-002",
+   "peer_under_test": "server",
+   "stimulus": "Protocol id not 0; length 0, 1 and above 254.",
+   "expected": "No normal response; connection handling is recorded.",
+   "status": "NOT_RUN"
+  },
+  {
+   "id": "TCPC-001",
+   "peer_under_test": "server",
+   "stimulus": "Open more connections than the limit, from allowed and unknown addresses.",
+   "expected": "Oldest idle connection closed; unknown refused.",
+   "status": "NOT_RUN"
+  },
+  {
+   "id": "TCPC-002",
+   "peer_under_test": "client",
+   "stimulus": "Server replies with a stale transaction id, then a wrong function code.",
+   "expected": "First discarded, second reported as error.",
+   "status": "NOT_RUN"
+  },
+  {
+   "id": "TCPC-003",
+   "peer_under_test": "client",
+   "stimulus": "Several pending requests, answered out of order.",
+   "expected": "Each response matches its request.",
+   "status": "NOT_RUN"
+  },
+  {
+   "id": "RTU-001",
+   "peer_under_test": "both",
+   "stimulus": "Inter-byte gaps below t1.5, between t1.5 and t3.5, and above t3.5.",
+   "expected": "Accept, discard, two frames.",
+   "status": "NOT_RUN"
+  },
+  {
+   "id": "RTU-002",
+   "peer_under_test": "both",
+   "stimulus": "Frame with one flipped bit.",
+   "expected": "Frame ignored; no reply.",
+   "status": "NOT_RUN"
+  },
+  {
+   "id": "ASC-001",
+   "peer_under_test": "both",
+   "stimulus": "Extra \":\" inside a frame, wrong LRC, gap above 1 s.",
+   "expected": "Restart, ignore, time out.",
+   "status": "NOT_RUN"
+  },
+  {
+   "id": "SER-001",
+   "peer_under_test": "server",
+   "stimulus": "Broadcast write, then unicast read.",
+   "expected": "No reply to the broadcast; the write is visible.",
+   "status": "NOT_RUN"
+  },
+  {
+   "id": "SER-002",
+   "peer_under_test": "client",
+   "stimulus": "Reply from another address before the expected one.",
+   "expected": "First ignored, second accepted.",
+   "status": "NOT_RUN"
+  },
+  {
+   "id": "SEC-001",
+   "peer_under_test": "server",
+   "stimulus": "Handshake with TLS 1.1, without a certificate, and with an untrusted certificate.",
+   "expected": "All three refused.",
+   "status": "NOT_RUN"
+  },
+  {
+   "id": "SEC-002",
+   "peer_under_test": "both",
+   "stimulus": "Negotiate suites, fragment length 512 and renegotiation indication.",
+   "expected": "Only allowed values negotiated.",
+   "status": "NOT_RUN"
+  },
+  {
+   "id": "AUTHZ-001",
+   "peer_under_test": "server",
+   "stimulus": "Certificates with a role, without a role, and a refused write.",
+   "expected": "Null role without extension; exception 01 when refused.",
+   "status": "NOT_RUN"
+  },
+  {
+   "id": "CLNT-001",
+   "peer_under_test": "client",
+   "stimulus": "Server answers with a wrong byte count, extra registers, or no registers.",
+   "expected": "Error; no data accepted.",
+   "status": "NOT_RUN"
+  },
+  {
+   "id": "CLNT-002",
+   "peer_under_test": "client",
+   "stimulus": "Server answers a write with another value.",
+   "expected": "Error.",
+   "status": "NOT_RUN"
+  },
+  {
+   "id": "CLNT-003",
+   "peer_under_test": "client",
+   "stimulus": "Server answers with protocol id 1, another unit id, or an exception.",
+   "expected": "Error, error, exception code.",
+   "status": "NOT_RUN"
+  },
+  {
+   "id": "TCPC-004",
+   "peer_under_test": "server",
+   "stimulus": "More pending requests than the server accepts.",
+   "expected": "Exception 06 for the excess.",
+   "status": "NOT_RUN"
+  }
+ ]
+}
