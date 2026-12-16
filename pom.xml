@@ -4,11 +4,12 @@
 
     <groupId>com.monindo.protocol</groupId>
     <artifactId>modbus-common</artifactId>
-    <version>0.1.0</version>
+    <version>0.1.1</version>
     <packaging>jar</packaging>
 
     <name>modbus-common</name>
     <description>Modbus common layer for Java: values, PDU codecs, framing and transports (JDK only, no runtime dependency).</description>
+    <url>https://github.com/monindo/modbus-java-common</url>
 
     <licenses>
         <license>
@@ -18,11 +19,19 @@
         </license>
     </licenses>
 
+    <developers>
+        <developer>
+            <name>Monindo</name>
+            <email>dev@monindo.com</email>
+            <organization>Monindo</organization>
+        </developer>
+    </developers>
+
     <scm>
         <connection>scm:git:https://github.com/monindo/modbus-java-common.git</connection>
         <developerConnection>scm:git:https://github.com/monindo/modbus-java-common.git</developerConnection>
         <url>https://github.com/monindo/modbus-java-common</url>
-        <tag>v0.1.0</tag>
+        <tag>v0.1.1</tag>
     </scm>
 
     <properties>
@@ -31,7 +40,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <!-- Reproducible builds: fixed entry timestamps in the JAR. -->
-        <project.build.outputTimestamp>2026-12-16T08:00:41Z</project.build.outputTimestamp>
+        <project.build.outputTimestamp>2026-12-16T15:47:46Z</project.build.outputTimestamp>
 
         <!-- Knowledge base used by the KB-backed tests (internal/modbus/knowledge-base-consumption.md). -->
         <modbus.kb.dir>${project.basedir}/../modbus-specs/knowledge-base</modbus.kb.dir>
