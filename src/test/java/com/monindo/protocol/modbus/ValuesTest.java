@@ -97,25 +97,6 @@ class ValuesTest {
     }
 
     @Test
-    void wideValuesNeedBothOrders() {
-        RegisterValues high = RegisterValues.of(0x1122, 0x3344);
-        assertThat(RegisterConversions.toInt32(high, 0, WordOrder.HIGH_WORD_FIRST, RegisterByteOrder.BIG_ENDIAN))
-                .isEqualTo(0x11223344);
-        assertThat(RegisterConversions.toInt32(high, 0, WordOrder.LOW_WORD_FIRST, RegisterByteOrder.BIG_ENDIAN))
-                .isEqualTo(0x33441122);
-        assertThat(RegisterConversions.toInt32(high, 0, WordOrder.HIGH_WORD_FIRST, RegisterByteOrder.SWAPPED))
-                .isEqualTo(0x22114433);
-        for (WordOrder words : WordOrder.values()) {
-            for (RegisterByteOrder bytes : RegisterByteOrder.values()) {
-                var four = RegisterConversions.fromInt64(0x0102030405060708L, words, bytes);
-                assertThat(RegisterConversions.toInt64(four, 0, words, bytes)).isEqualTo(0x0102030405060708L);
-                var two = RegisterConversions.fromInt32(-2, words, bytes);
-                assertThat(RegisterConversions.toInt32(two, 0, words, bytes)).isEqualTo(-2);
-            }
-        }
-    }
-
-    @Test
     @Tag("security")
     @Requirement("SEC-LOG-001")
     void decodeFailuresShowAShortPrefixOnly() {

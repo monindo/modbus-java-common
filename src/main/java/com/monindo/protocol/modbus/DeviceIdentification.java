@@ -4,12 +4,24 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * The content of a Read Device Identification answer.
+ * The content of one Read Device Identification answer (function 43, MEI type 14), section 6.21 of the application
+ * protocol specification.
  *
- * @param conformityLevel the conformity level byte, 0 to 255
- * @param moreFollows     {@code true} if more objects exist
- * @param nextObjectId    the object id to ask next, 0 to 255
- * @param objects         the objects, at most 255
+ * <p>The objects 0 to 2 are the vendor name, the product code and the revision. Each device that has an
+ * identification gives them. The objects 0 to 6 hold ASCII text:
+ * {@snippet :
+ * String vendor = new String(object.value().toByteArray(), StandardCharsets.US_ASCII);
+ * }
+ *
+ * <p>One answer can hold only a part of the objects. Then {@code moreFollows} is {@code true}: ask again from
+ * {@code nextObjectId} to get the next part.
+ *
+ * @param conformityLevel the conformity level byte of the device, 0 to 255
+ * @param moreFollows     {@code true} if the device has more objects for the same request
+ * @param nextObjectId    the object to ask next when {@code moreFollows} is {@code true}, 0 to 255
+ * @param objects         the objects of this answer, at most 255, in the order of the answer
+ * @spec https://www.modbus.org/file/secure/modbusprotocolspecification.pdf
+ *       MODBUS Application Protocol Specification V1.1b3
  */
 public record DeviceIdentification(int conformityLevel, boolean moreFollows, int nextObjectId,
         List<DeviceIdentification.DeviceObject> objects) {
@@ -23,10 +35,11 @@ public record DeviceIdentification(int conformityLevel, boolean moreFollows, int
     public record DeviceObject(int id, DataBytes value) {
 
         /**
-         * Validates the content.
+         * Creates an object.
          *
          * @param id    0 to 255
          * @param value at most 244 bytes
+         * @throws IllegalArgumentException if the id or the length is out of range
          */
         public DeviceObject {
             Objects.requireNonNull(value, "value");
@@ -37,12 +50,13 @@ public record DeviceIdentification(int conformityLevel, boolean moreFollows, int
     }
 
     /**
-     * Validates the content and copies the list.
+     * Creates the content and copies the list.
      *
      * @param conformityLevel 0 to 255
      * @param moreFollows     more objects exist
      * @param nextObjectId    0 to 255
-     * @param objects         the objects
+     * @param objects         the objects, at most 255
+     * @throws IllegalArgumentException if a field is out of range
      */
     public DeviceIdentification {
         objects = List.copyOf(objects);

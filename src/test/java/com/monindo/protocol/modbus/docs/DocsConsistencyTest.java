@@ -63,4 +63,14 @@ class DocsConsistencyTest {
     void publicDocumentsStayPublic() throws IOException {
         DocChecks.publicDocumentsStayPublic();
     }
+
+    @Test
+    void changelogIsCurrent() throws IOException {
+        DocChecks.changelogIsCurrent();
+    }
+
+    @Test
+    void javadocSnippetsAreTested() throws IOException {
+        DocChecks.javadocSnippetsAreTested();
+    }
 }

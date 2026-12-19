@@ -28,6 +28,7 @@ public final class MbapStream {
      * @param socket  the connected socket
      * @param idle    the longest silence between units, or zero for no limit
      * @param receive the longest time for one unit
+     * @throws IOException if the socket gives no input stream
      */
     public MbapStream(Socket socket, Duration idle, Duration receive) throws IOException {
         this.socket = socket;
@@ -55,6 +56,15 @@ public final class MbapStream {
         int total = Limits.MBAP_HEADER + header.pduLength();
         fill(Limits.MBAP_HEADER, total, deadline);
         return Mbap.decode(Arrays.copyOf(buffer, total));
+    }
+
+    /**
+     * Gives the header of the last unit, for an anomaly report after {@link #next()} refused its length.
+     *
+     * @return a copy of the {@value Limits#MBAP_HEADER} header bytes
+     */
+    public byte[] header() {
+        return Arrays.copyOf(buffer, Limits.MBAP_HEADER);
     }
 
     private void fill(int from, int to, long deadline) throws IOException {

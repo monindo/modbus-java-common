@@ -1,6 +1,10 @@
 package com.monindo.protocol.modbus;
 
-/** A configured bound is reached, so the request was not accepted. */
+/**
+ * A bound of the library was reached, so the library did not accept the request. Nothing was sent.
+ *
+ * <p>Send the request again later, or raise the bound on the builder. The message names the bound.
+ */
 public final class ModbusOverloadException extends ModbusException {
 
     private static final long serialVersionUID = 1L;

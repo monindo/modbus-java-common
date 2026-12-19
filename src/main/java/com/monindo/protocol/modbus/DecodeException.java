@@ -5,8 +5,11 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Received bytes are not a valid Modbus unit. This is the only exception that the decoders throw for bad input. The
- * message holds at most {@value #HEX_PREFIX_BYTES} bytes of the input, in hexadecimal.
+ * Received bytes are not a valid Modbus unit. This is the only exception that the decoders throw for bad input.
+ *
+ * <p>A client stage fails with it when the answer cannot be decoded: for example, its byte count does not agree with
+ * its length, or its function code is not the one of the request. {@link #reason()} tells what is wrong. The message holds at most
+ * {@value #HEX_PREFIX_BYTES} bytes of the input, in hexadecimal.
  */
 public final class DecodeException extends ModbusException {
 
@@ -37,7 +40,9 @@ public final class DecodeException extends ModbusException {
         BAD_CHARACTER
     }
 
+    /** Why the bytes are not valid. */
     private final Reason reason;
+    /** The exception code that a server answers, or 0 for none. */
     private final int exceptionCode;
 
     private DecodeException(Reason reason, int exceptionCode, String message) {

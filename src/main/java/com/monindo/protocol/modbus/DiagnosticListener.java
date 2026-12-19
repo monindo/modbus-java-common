@@ -1,8 +1,13 @@
 package com.monindo.protocol.modbus;
 
 /**
- * Receives diagnostic events on a thread of the library that does no protocol work. A slow listener loses events. An
- * exception that it throws is ignored.
+ * Receives the diagnostic events of a client or a server. Give it to the {@code listener} method of the builder.
+ *
+ * {@snippet class=JavadocSnippetsTest region=listener}
+ *
+ * <p>The library calls the listener on one thread of its own, which does no protocol work, so a slow listener delays
+ * no request. Events wait in a bounded queue: when the queue is full, the library drops new events and counts them in
+ * {@link Statistics#droppedEvents()}. The library ignores an exception that the listener throws.
  */
 @FunctionalInterface
 public interface DiagnosticListener {
@@ -10,7 +15,7 @@ public interface DiagnosticListener {
     /**
      * Takes one event.
      *
-     * @param event the event
+     * @param event the event, never {@code null}
      */
     void onEvent(DiagnosticEvent event);
 }

@@ -1,7 +1,12 @@
 package com.monindo.protocol.modbus;
 
 /**
- * A range of records of a file, to read with function 20.
+ * A range of records of a file, to read with Read File Record (function 20). A device can have files 1 to 65535; each
+ * file has records 0 to 9999, and each record is one register.
+ *
+ * {@snippet :
+ * FileReference settings = new FileReference(4, 1, 2);   // file 4, records 1 and 2
+ * }
  *
  * @param file   1 to 65535
  * @param record 0 to 9999
@@ -13,11 +18,12 @@ public record FileReference(int file, int record, int length) {
     public static final int RECORD_MAX = 9999;
 
     /**
-     * Validates the range.
+     * Creates a range.
      *
      * @param file   1 to 65535
      * @param record 0 to 9999
      * @param length at least 1; the range ends at record 9999 at the latest
+     * @throws IllegalArgumentException if a field is out of range, or if the range ends after record 9999
      */
     public FileReference {
         require(file, record, length);

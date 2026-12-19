@@ -11,9 +11,19 @@ import javax.net.ssl.TrustManagerFactory;
 
 /**
  * TLS settings for Modbus/TCP Security: TLS 1.3 or 1.2, mutual authentication with X.509 certificates, and only
- * suites with forward secrecy and authenticated encryption. There is no fallback to plain Modbus.
+ * cipher suites with forward secrecy and authenticated encryption. There is no fallback to plain Modbus.
  *
- * <p>The library does not change security or system properties of the JVM.
+ * <p>Each side needs its own certificate chain and private key, and the certificate of the authority that signs the
+ * certificates of the peers. The public authorities of the JDK are not used.
+ * {@snippet class=JavadocSnippetsTest region=tls-settings}
+ *
+ * <p>Give the settings to the {@code tls} method of the client or server builder. One {@code ModbusTls} can serve
+ * several clients or servers. It is immutable and thread-safe.
+ *
+ * <p>The library does not change the security or system properties of the JVM.
+ *
+ * @spec https://www.modbus.org/file/secure/modbussecurityprotocol.pdf
+ *       MODBUS/TCP Security Protocol Specification v36
  */
 public final class ModbusTls {
 
@@ -37,14 +47,14 @@ public final class ModbusTls {
     /**
      * Starts the settings.
      *
-     * @return a builder
+     * @return a new builder, with no identity and no trust
      */
     public static Builder builder() {
         return new Builder();
     }
 
     /**
-     * Gives the TLS context.
+     * Gives the TLS context, which holds the key and trust material.
      *
      * @return the context
      */
@@ -53,10 +63,12 @@ public final class ModbusTls {
     }
 
     /**
-     * Gives the parameters of one connection.
+     * Gives the parameters of one connection: the protocols, the cipher suites that the JDK supports among the
+     * permitted ones, and the checks of the peer. A server requires a client certificate. A client checks the host
+     * name of the server unless {@link Builder#verifyHostname(boolean)} turned it off.
      *
-     * @param client {@code true} for the client side
-     * @return new parameters; a server requires a client certificate
+     * @param client {@code true} for the client side, {@code false} for the server side
+     * @return new parameters
      */
     public SSLParameters parameters(boolean client) {
         SSLParameters parameters = new SSLParameters();
@@ -71,7 +83,7 @@ public final class ModbusTls {
         return parameters;
     }
 
-    /** Collects the key and trust material. */
+    /** Collects the key and trust material. A builder is not thread-safe. */
     public static final class Builder {
 
         private KeyStore keys;
@@ -83,11 +95,11 @@ public final class ModbusTls {
         }
 
         /**
-         * Sets the own certificate chain and private key.
+         * Sets the certificate chain and the private key of this side. Required.
          *
          * @param store    holds one key entry with its whole chain
          * @param password the password of the key; the builder keeps a copy and clears it in {@link #build()}
-         * @return this
+         * @return this builder
          */
         public Builder identity(KeyStore store, char[] password) {
             this.keys = Objects.requireNonNull(store, "store");
@@ -96,11 +108,11 @@ public final class ModbusTls {
         }
 
         /**
-         * Sets the certificate authorities that sign peer certificates. There is no default: the public authorities
-         * of the JDK are not used.
+         * Sets the certificate authorities that sign the certificates of the peers. Required: there is no default,
+         * and the public authorities of the JDK are not used.
          *
          * @param store the trusted certificates
-         * @return this
+         * @return this builder
          */
         public Builder trust(KeyStore store) {
             this.trust = Objects.requireNonNull(store, "store");
@@ -108,10 +120,11 @@ public final class ModbusTls {
         }
 
         /**
-         * Sets if a client checks that the server certificate names the host. It is on by default.
+         * Sets if a client checks that the certificate of the server names the host that it connects to. On by
+         * default. A server ignores this setting.
          *
          * @param verify {@code false} only if the certificates cannot name the host
-         * @return this
+         * @return this builder
          */
         public Builder verifyHostname(boolean verify) {
             this.verifyHostname = verify;
@@ -119,10 +132,11 @@ public final class ModbusTls {
         }
 
         /**
-         * Creates the settings.
+         * Creates the settings, and clears the copy of the password.
          *
          * @return the settings
-         * @throws GeneralSecurityException if the key material cannot be used
+         * @throws GeneralSecurityException if the key material cannot be used, for example with a wrong password
+         * @throws IllegalStateException    if the identity or the trust is not set
          */
         public ModbusTls build() throws GeneralSecurityException {
             if (keys == null || trust == null) {

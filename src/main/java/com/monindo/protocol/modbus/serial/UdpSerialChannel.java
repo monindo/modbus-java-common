@@ -13,8 +13,11 @@ import java.util.Objects;
 import java.util.function.Predicate;
 
 /**
- * Serial frames in UDP datagrams, as some serial gateways do. UDP has no connection and a sender address is easy to
- * forge: use it only inside a protected network.
+ * Serial frames in UDP datagrams, as some serial gateways do. This is a practice of vendors, not a part of the Modbus
+ * specifications. UDP has no connection, and a sender address is easy to forge: use it only inside a protected
+ * network.
+ *
+ * <p>A master uses {@link #to(InetSocketAddress)}; a slave uses {@link #listen(InetSocketAddress, Predicate)}.
  */
 public final class UdpSerialChannel implements SerialChannel {
 
@@ -38,8 +41,8 @@ public final class UdpSerialChannel implements SerialChannel {
     /**
      * Creates the channel of a master: it sends to one gateway and takes datagrams of that address only.
      *
-     * @param remote the gateway
-     * @return the channel
+     * @param remote the address and port of the gateway
+     * @return the channel, not open yet
      */
     public static UdpSerialChannel to(InetSocketAddress remote) {
         Objects.requireNonNull(remote, "remote");
@@ -49,9 +52,9 @@ public final class UdpSerialChannel implements SerialChannel {
     /**
      * Creates the channel of a slave: it listens and answers the sender of the last accepted datagram.
      *
-     * @param local  the address to bind
-     * @param accept tells which senders are taken
-     * @return the channel
+     * @param local  the local address and port to bind; port 0 takes a free port, which {@link #localPort()} gives
+     * @param accept tells which senders to take; the channel ignores the datagrams of the others
+     * @return the channel, not open yet
      */
     public static UdpSerialChannel listen(InetSocketAddress local, Predicate<InetAddress> accept) {
         return new UdpSerialChannel(Objects.requireNonNull(local, "local"), null,

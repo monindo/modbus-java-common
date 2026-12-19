@@ -3,12 +3,15 @@ package com.monindo.protocol.modbus;
 import java.util.Objects;
 
 /**
- * Something that the library observed. The detail never holds keys, passwords or more than a short hexadecimal
- * prefix of peer data.
+ * Something that a client or a server observed: a connection change, a time-out, a refusal or a fault of the peer.
+ * A {@link DiagnosticListener} receives the events, and {@link Statistics} counts them by type.
+ *
+ * <p>The detail is for people, not for programs: its text can change between versions. It never holds a key, a
+ * password or more than a short hexadecimal prefix of the bytes of the peer.
  *
  * @param type   what happened
- * @param peer   the other side, or an empty string
- * @param detail a description
+ * @param peer   the other side, for example an address and a port, or an empty string
+ * @param detail a description for people
  */
 public record DiagnosticEvent(Type type, String peer, String detail) {
 
@@ -45,11 +48,12 @@ public record DiagnosticEvent(Type type, String peer, String detail) {
     }
 
     /**
-     * Validates the content.
+     * Creates an event.
      *
      * @param type   what happened
-     * @param peer   the other side
+     * @param peer   the other side, or an empty string
      * @param detail a description
+     * @throws NullPointerException if an argument is {@code null}
      */
     public DiagnosticEvent {
         Objects.requireNonNull(type, "type");

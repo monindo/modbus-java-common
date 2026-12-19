@@ -9,8 +9,18 @@ import java.time.Duration;
 import java.util.Objects;
 
 /**
- * Serial frames over a TCP connection, as serial gateways do. This is a common vendor practice, not a part of the
- * Modbus standard. It has no authentication and no encryption.
+ * Serial frames over a TCP connection, as many serial gateways do. This is a common practice of vendors, not a part
+ * of the Modbus specifications. It has no authentication and no encryption: use it only inside a protected network.
+ *
+ * <p>The frames are RTU or ASCII frames, with their CRC or LRC, not Modbus TCP. Use this channel when the gateway
+ * manual says "RTU over TCP" or "transparent" mode. Use Modbus TCP when the gateway translates Modbus TCP to the
+ * serial line.
+ *
+ * {@snippet :
+ * InetSocketAddress gateway = new InetSocketAddress("192.0.2.20", 4001);
+ * ModbusClient client = ModbusClient.serial(() -> SocketSerialChannel.connectTo(gateway, Duration.ofSeconds(3)),
+ *         SerialMode.RTU, SerialSettings.DEFAULT).build();
+ * }
  */
 public final class SocketSerialChannel implements SerialChannel {
 
@@ -26,11 +36,11 @@ public final class SocketSerialChannel implements SerialChannel {
     }
 
     /**
-     * Creates a channel that connects when it opens.
+     * Creates a channel that connects when it opens. It resolves the host name of the gateway each time it opens.
      *
-     * @param remote         the gateway
+     * @param remote         the address and port of the gateway
      * @param connectTimeout the longest wait for the connection
-     * @return the channel
+     * @return the channel, not open yet
      */
     public static SocketSerialChannel connectTo(InetSocketAddress remote, Duration connectTimeout) {
         return new SocketSerialChannel(Objects.requireNonNull(remote, "remote"),
@@ -38,9 +48,9 @@ public final class SocketSerialChannel implements SerialChannel {
     }
 
     /**
-     * Creates a channel over a socket that is already connected.
+     * Creates a channel over a socket that is already connected, for example a socket that a server accepted.
      *
-     * @param socket the socket, which the channel closes
+     * @param socket the socket; {@link #close()} closes it
      * @return the channel
      */
     public static SocketSerialChannel over(Socket socket) {

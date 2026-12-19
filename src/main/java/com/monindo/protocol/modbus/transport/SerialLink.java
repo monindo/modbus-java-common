@@ -60,13 +60,23 @@ public final class SerialLink {
         this.events = events;
     }
 
-    /** Sets the character that ends an ASCII frame (diagnostics sub-function 03). */
+    /**
+     * Sets the character that ends an ASCII frame (diagnostics sub-function 03).
+     *
+     * @param delimiter the character, 0 to 255
+     */
     public void asciiDelimiter(int delimiter) {
         ascii.endDelimiter(delimiter);
         this.delimiter = delimiter;
     }
 
-    /** Sends one frame, after the silence that separates RTU frames. */
+    /**
+     * Sends one frame, after the silence that separates RTU frames.
+     *
+     * @param address the slave address
+     * @param pdu     the PDU
+     * @throws IOException if the line fails or the thread is interrupted
+     */
     public void send(UnitId address, byte[] pdu) throws IOException {
         byte[] frame = mode == SerialMode.RTU ? RtuFramer.encode(address, pdu) : AsciiFramer.encode(address, pdu, delimiter);
         for (long wait = lastActivity + frameDelayNanos - System.nanoTime(); wait > 0 && mode == SerialMode.RTU;
@@ -86,7 +96,11 @@ public final class SerialLink {
         }
     }
 
-    /** Drops what was received and not read, before a master sends a request. */
+    /**
+     * Drops what was received and not read, before a master sends a request.
+     *
+     * @throws IOException if the line fails
+     */
     public void flush() throws IOException {
         channel.discardInput();
         rtu.reset();
@@ -99,6 +113,7 @@ public final class SerialLink {
      *
      * @param wait the longest wait for bytes
      * @return the frames, often none
+     * @throws IOException if the line fails or ends
      */
     public List<SerialFrame> poll(Duration wait) throws IOException {
         long gap = mode == SerialMode.RTU ? silenceNanos : asciiGapNanos;

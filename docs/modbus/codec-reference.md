@@ -15,7 +15,7 @@ Applications can use this package. All its values are immutable. A value outside
 | `FunctionCode`, `ExceptionCode` | the number as received, with names for the defined codes |
 | `RegisterValues`, `CoilValues`, `DataBytes` | copied arrays |
 | `DeviceIdentification` | the objects of a device identification answer |
-| `WordOrder`, `RegisterByteOrder`, `RegisterConversions` | 32-bit and 64-bit values; you always give both orders |
+| `WordOrder`, `IntegerType` | typed values in registers; see the [data types reference](data-types-reference.md) |
 | `ModbusException` | base class of the failures |
 | `ModbusExceptionResponse` | a server answered with an exception code |
 | `DecodeException` | received bytes are not valid; it shows at most 16 of them |

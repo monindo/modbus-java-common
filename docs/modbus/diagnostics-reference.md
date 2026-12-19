@@ -58,6 +58,10 @@ A line has this form: `modbus <event type> <peer>: <text>`.
 | `refused by a limit. Set it with .name(...) on the builder` | a limit is reached |
 
 One kind of line is written at most 10 times in a minute. The next line says how many were not written.
+
+With `anomalyReports(true)` on the builder, the client and the server also write a report of each protocol anomaly,
+under the name `com.monindo.protocol.modbus.anomaly`. The [anomaly reports](anomaly-reports.md) page describes
+these lines.
 The counters stay exact. A line holds no bytes of a message.
 
 ## Counters

@@ -3,7 +3,8 @@ package com.monindo.protocol.modbus;
 import java.util.Map;
 
 /**
- * Counters since the start of a client or a server.
+ * The counters of a client or a server, since it was built. A {@code Statistics} value is a copy: it does not change
+ * when the counters change. Call {@code statistics()} again to get the new values.
  *
  * @param requests            requests sent (client) or received (server)
  * @param successes           requests with a normal answer
@@ -18,7 +19,7 @@ public record Statistics(long requests, long successes, Map<Integer, Long> excep
         long serialDiscardedBytes) {
 
     /**
-     * Copies the maps.
+     * Creates the counters and copies the maps.
      *
      * @param requests             requests
      * @param successes            normal answers
@@ -37,7 +38,7 @@ public record Statistics(long requests, long successes, Map<Integer, Long> excep
      * Gives the number of events of one type.
      *
      * @param type the type
-     * @return the count
+     * @return the count, 0 if no event of this type occurred
      */
     public long count(DiagnosticEvent.Type type) {
         return events.getOrDefault(type, 0L);

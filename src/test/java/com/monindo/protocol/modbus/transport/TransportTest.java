@@ -167,6 +167,18 @@ class TransportTest {
                 peer -> peer.getOutputStream().write(hex("00010000ffffff"))));
     }
 
+    @Test
+    void aRefusedHeaderStaysReadableForAnAnomalyReport() throws Exception {
+        try (ServerSocket server = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
+                Socket client = new Socket(server.getInetAddress(), server.getLocalPort());
+                Socket peer = server.accept()) {
+            peer.getOutputStream().write(hex("00010000ffffff"));
+            MbapStream stream = new MbapStream(client, Duration.ofSeconds(5), Duration.ofSeconds(5));
+            assertThatExceptionOfType(DecodeException.class).isThrownBy(stream::next);
+            assertThat(stream.header()).isEqualTo(hex("00010000ffffff"));
+        }
+    }
+
     private static SerialLink link(PipeChannel channel, SerialMode mode, Events events) {
         return new SerialLink(channel, mode, SerialSettings.DEFAULT, RtuDecoder.Direction.REQUEST,
                 Duration.ofMillis(30), Duration.ofMillis(60), events);

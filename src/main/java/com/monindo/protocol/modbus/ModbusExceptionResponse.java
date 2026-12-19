@@ -2,12 +2,24 @@ package com.monindo.protocol.modbus;
 
 import java.util.Objects;
 
-/** The server answered a request with an exception response. */
+/**
+ * The server answered the request with an exception response: it did not do the request as asked.
+ * {@link #exceptionCode()} tells why.
+ *
+ * {@snippet :
+ * if (failure instanceof ModbusExceptionResponse refused
+ *         && refused.exceptionCode().equals(ExceptionCode.SERVER_DEVICE_BUSY)) {
+ *     // send the request again later
+ * }
+ * }
+ */
 public final class ModbusExceptionResponse extends ModbusException {
 
     private static final long serialVersionUID = 1L;
 
+    /** The function code of the request. */
     private final int function;
+    /** The exception code of the answer. */
     private final int code;
 
     /**
@@ -15,6 +27,7 @@ public final class ModbusExceptionResponse extends ModbusException {
      *
      * @param function the function code of the request
      * @param code     the exception code of the answer
+     * @throws NullPointerException if an argument is {@code null}
      */
     public ModbusExceptionResponse(FunctionCode function, ExceptionCode code) {
         super("Exception " + Objects.requireNonNull(code, "code").value() + " (" + code.name() + ") to function "

@@ -1,5 +1,9 @@
 # modbus-java-common
 
+[![Maven Central](https://img.shields.io/maven-central/v/com.monindo.protocol/modbus-common?label=Maven%20Central)](https://central.sonatype.com/artifact/com.monindo.protocol/modbus-common)
+[![Licence](https://img.shields.io/github/license/monindo/modbus-java-common)](LICENSE)
+[![Java 21](https://img.shields.io/badge/Java-21%2B-orange)](https://openjdk.org/projects/jdk/21/)
+
 The shared layer of the Monindo Modbus libraries for Java: values, codecs, framing, serial channels and TLS settings.
 Applications use it through the client or the server. It is part of the
 [Monindo protocol libraries](#monindo-protocol-libraries).
@@ -45,8 +49,10 @@ Both bring this library.
 | Write a serial channel, or use a gateway over TCP or UDP | [Serial channel reference](docs/modbus/serial-channel-reference.md) |
 | Configure Modbus/TCP Security | [TLS reference](docs/modbus/tls-reference.md) |
 | Understand failures, events and counters | [Diagnostics reference](docs/modbus/diagnostics-reference.md) |
+| Read an anomaly report | [Anomaly reports](docs/modbus/anomaly-reports.md) |
 | Make certificates for tests | [Create certificates for tests](docs/modbus/create-test-certificates.md) |
 | See every page | [Documentation](docs/README.md) |
+| See what changed in each version | [Changelog](CHANGELOG.md) |
 
 ## Tested with
 

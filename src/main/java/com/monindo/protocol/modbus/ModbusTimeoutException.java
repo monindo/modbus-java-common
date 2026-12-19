@@ -1,6 +1,11 @@
 package com.monindo.protocol.modbus;
 
-/** No answer arrived in the time limit. A write can still have been done. */
+/**
+ * No answer arrived within the time limit of the request.
+ *
+ * <p>The request can have reached the device: a write can have been done. Read the value to know. The client never
+ * sends a write again by itself.
+ */
 public final class ModbusTimeoutException extends ModbusException {
 
     private static final long serialVersionUID = 1L;
