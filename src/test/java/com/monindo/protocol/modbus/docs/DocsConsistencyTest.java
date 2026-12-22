@@ -24,6 +24,7 @@ class DocsConsistencyTest {
             "docs/modbus/tls-reference.md",
             "docs/modbus/diagnostics-reference.md",
             "docs/modbus/create-test-certificates.md",
+            "docs/modbus/point-map-reference.md",
             "internal/modbus/benchmarks.md",
             "internal/security/SECURITY_POLICY.md",
             "internal/security/SECURITY_ASSUMPTIONS.md",

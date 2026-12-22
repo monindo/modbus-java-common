@@ -44,9 +44,12 @@ public final class DecodeException extends ModbusException {
     private final Reason reason;
     /** The exception code that a server answers, or 0 for none. */
     private final int exceptionCode;
+    /** The description, without the reason and the input. */
+    private final String detail;
 
-    private DecodeException(Reason reason, int exceptionCode, String message) {
+    private DecodeException(Reason reason, int exceptionCode, String detail, String message) {
         super(message);
+        this.detail = detail;
         this.reason = reason;
         this.exceptionCode = exceptionCode;
     }
@@ -76,7 +79,8 @@ public final class DecodeException extends ModbusException {
         Objects.requireNonNull(reason, "reason");
         int shown = Math.min(input.length, HEX_PREFIX_BYTES);
         String hex = HexFormat.of().formatHex(input, 0, shown) + (shown < input.length ? "..." : "");
-        return new DecodeException(reason, exceptionCode,
+        Objects.requireNonNull(detail, "detail");
+        return new DecodeException(reason, exceptionCode, detail,
                 reason + ": " + detail + " (" + input.length + " bytes: " + hex + ")");
     }
 
@@ -87,6 +91,16 @@ public final class DecodeException extends ModbusException {
      */
     public Reason reason() {
         return reason;
+    }
+
+    /**
+     * Gives the description, as it was given to {@link #of} or {@link #forRequest}. The message holds it between the
+     * reason and the input bytes.
+     *
+     * @return the description, without the reason and without input bytes
+     */
+    public String detail() {
+        return detail;
     }
 
     /**

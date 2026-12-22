@@ -10,6 +10,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLongArray;
 import java.util.concurrent.atomic.LongAdder;
 import java.util.function.Function;
@@ -257,15 +258,21 @@ public final class Events implements AutoCloseable {
                 discardedBytes.sum());
     }
 
+    private synchronized boolean isClosed() {
+        return closed;
+    }
+
     private void deliver() {
         try {
             while (true) {
-                synchronized (this) {
-                    if (closed && queue.isEmpty()) {
+                // The wait has a limit so that the thread sees close() without an interrupt of the listener.
+                DiagnosticEvent event = queue.poll(100, TimeUnit.MILLISECONDS);
+                if (event == null) {
+                    if (isClosed()) {
                         return;
                     }
+                    continue;
                 }
-                DiagnosticEvent event = queue.take();
                 try {
                     listener.onEvent(event);
                 } catch (RuntimeException e) {
@@ -278,12 +285,12 @@ public final class Events implements AutoCloseable {
         }
     }
 
-    /** Stops the delivery. Events that wait are lost. */
+    /**
+     * Ends the delivery. The listener still gets the events that wait, on its thread, and is not interrupted. This
+     * method does not wait for it.
+     */
     @Override
     public synchronized void close() {
         closed = true;
-        if (dispatcher != null) {
-            dispatcher.interrupt();
-        }
     }
 }

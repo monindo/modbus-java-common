@@ -97,6 +97,30 @@ class TransportTest {
         assertThat(silent.statistics().count(DiagnosticEvent.Type.CONNECTED)).isOne();
     }
 
+    @Test
+    void closeStillDeliversTheEventsThatWait() throws Exception {
+        var seen = new java.util.concurrent.LinkedBlockingQueue<String>();
+        CountDownLatch entered = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        Events events = new Events(event -> {
+            entered.countDown();
+            try {
+                release.await();
+                seen.add(event.detail());
+            } catch (InterruptedException e) {
+                seen.add("interrupted");
+                Thread.currentThread().interrupt();
+            }
+        });
+        events.emit(DiagnosticEvent.Type.CONNECTED, "", "first");
+        assertThat(entered.await(10, TimeUnit.SECONDS)).isTrue();
+        events.emit(DiagnosticEvent.Type.DISCONNECTED, "", "last");
+        events.close();
+        release.countDown();
+        assertThat(seen.poll(10, TimeUnit.SECONDS)).isEqualTo("first");
+        assertThat(seen.poll(10, TimeUnit.SECONDS)).isEqualTo("last");
+    }
+
     private interface Script {
         void run(Socket peer) throws Exception;
     }

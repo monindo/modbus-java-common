@@ -50,6 +50,17 @@ class TlsSettingsTest {
     }
 
     @Test
+    void aBuilderThatClearedThePasswordNeedsTheIdentityAgain() throws Exception {
+        ModbusTls.Builder builder = ModbusTls.builder().trust(TestPki.trust("plant"))
+                .identity(TestPki.identity("plant", "server", null), TestPki.PASSWORD.toCharArray());
+        builder.build();
+        assertThatExceptionOfType(IllegalStateException.class).isThrownBy(builder::build)
+                .withMessageContaining("identity(");
+        assertThat(builder.identity(TestPki.identity("plant", "server", null), TestPki.PASSWORD.toCharArray())
+                .build()).isNotNull();
+    }
+
+    @Test
     @Requirement({"REQ-AUTHZ-001", "REQ-AUTHZ-003", "REQ-AUTHZ-004", "REQ-SEC-010"})
     void theRoleComesFromThePeerCertificate() throws Exception {
         assertThat(roleSeen(TestPki.client("operator", "Operator"))).contains("Operator");

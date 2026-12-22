@@ -3,6 +3,23 @@
 The changes in each released version of this library, the most recent first. Each version also has a release page on
 GitHub, with how to get the files and how to verify them.
 
+## 0.1.3 - 2026-12-22
+
+- New package `com.monindo.protocol.modbus.points`. A `Point` has a name, a table, an address, a value type, a word
+  order, a scale and an offset.
+- A `PointMap` holds up to 10,000 points. It reads and writes CSV, with addresses such as `hr:10` or `40011`.
+- A point decodes registers into a value and encodes a value into registers. For integer types, it never rounds.
+- The new page "Point map reference" gives the types, the values and the CSV columns.
+- Security: the CSV reader limits the size of a file, of a line and of a map. A line with a problem gives no point. The
+  library opens no file itself.
+- New method `DecodeException.detail()` gives the description of the failure, without the reason and the input bytes.
+- After `close()` of a client or a server, your `DiagnosticListener` still gets the waiting events. The library no longer
+  interrupts it.
+- A second `ModbusTls` build now fails with `IllegalStateException`. Call `identity(...)` again before you build again.
+- The library is now published in the Maven repository https://maven.monindo.com. Add this repository to your build.
+- The README links to the API documentation and the SBOM, and tells how to verify a file.
+- The README announces a commercial licence, available from February 2027. This release is under AGPL-3.0-only.
+
 ## 0.1.2 - 2026-12-19
 
 - Breaking: `WordOrder` has four orders: `ABCD`, `CDAB`, `BADC` and `DCBA`. Each one gives the order of the registers

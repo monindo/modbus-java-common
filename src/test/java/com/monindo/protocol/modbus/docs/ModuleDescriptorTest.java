@@ -17,6 +17,7 @@ class ModuleDescriptorTest {
         Set<String> siblings = Set.of("com.monindo.protocol.modbus.client", "com.monindo.protocol.modbus.server");
         Map<String, Set<String>> expected = Map.of(
                 "com.monindo.protocol.modbus", Set.of(),
+                "com.monindo.protocol.modbus.points", Set.of(),
                 "com.monindo.protocol.modbus.serial", Set.of(),
                 "com.monindo.protocol.modbus.tls", Set.of(),
                 "com.monindo.protocol.modbus.codec", siblings,

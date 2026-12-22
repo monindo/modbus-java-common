@@ -136,6 +136,15 @@ public final class SerialLink {
         return frames;
     }
 
+    /**
+     * Counts the frames of this link that were discarded for a wrong check or a bad character.
+     *
+     * @return the number since the link was created, up to the last {@link #poll} or {@link #flush}
+     */
+    public long checksumErrors() {
+        return reportedChecksum;
+    }
+
     private void report() {
         long checksum = rtu.checksumErrors() + ascii.errors();
         long discarded = rtu.discardedBytes();

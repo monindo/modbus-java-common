@@ -8,6 +8,8 @@
  * <ul>
  *   <li>{@link com.monindo.protocol.modbus}: addresses, unit identifiers, register and coil values, function and
  *       exception codes, failures, and diagnostic events and counters.</li>
+ *   <li>{@link com.monindo.protocol.modbus.points}: named values of a device, built in code or read from a CSV map,
+ *       and their decoding and encoding.</li>
  *   <li>{@link com.monindo.protocol.modbus.serial}: line settings, and the {@code SerialChannel} interface that a
  *       serial port or a serial gateway implements.</li>
  *   <li>{@link com.monindo.protocol.modbus.tls}: the TLS settings of Modbus/TCP Security.</li>
@@ -50,6 +52,7 @@
 @SuppressWarnings("module")
 module com.monindo.protocol.modbus.common {
     exports com.monindo.protocol.modbus;
+    exports com.monindo.protocol.modbus.points;
     exports com.monindo.protocol.modbus.serial;
     exports com.monindo.protocol.modbus.tls;
 

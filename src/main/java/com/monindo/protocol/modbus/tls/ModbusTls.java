@@ -88,6 +88,7 @@ public final class ModbusTls {
 
         private KeyStore keys;
         private char[] password;
+        private boolean passwordCleared;
         private KeyStore trust;
         private boolean verifyHostname = true;
 
@@ -104,6 +105,7 @@ public final class ModbusTls {
         public Builder identity(KeyStore store, char[] password) {
             this.keys = Objects.requireNonNull(store, "store");
             this.password = password.clone();
+            this.passwordCleared = false;
             return this;
         }
 
@@ -132,19 +134,25 @@ public final class ModbusTls {
         }
 
         /**
-         * Creates the settings, and clears the copy of the password.
+         * Creates the settings, and clears the copy of the password. To build again, call
+         * {@link #identity(KeyStore, char[])} again.
          *
          * @return the settings
          * @throws GeneralSecurityException if the key material cannot be used, for example with a wrong password
-         * @throws IllegalStateException    if the identity or the trust is not set
+         * @throws IllegalStateException    if the identity or the trust is not set, or if the password is already
+         *                                  cleared by an earlier call
          */
         public ModbusTls build() throws GeneralSecurityException {
             if (keys == null || trust == null) {
                 throw new IllegalStateException("identity and trust are both required: authentication is mutual");
             }
+            if (passwordCleared) {
+                throw new IllegalStateException("the password is cleared: call identity(...) again");
+            }
             KeyManagerFactory keyManagers = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
             keyManagers.init(keys, password);
             java.util.Arrays.fill(password, '\0');
+            passwordCleared = true;
             TrustManagerFactory trustManagers =
                     TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
             trustManagers.init(trust);

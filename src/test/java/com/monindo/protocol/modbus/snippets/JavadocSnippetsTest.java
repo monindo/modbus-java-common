@@ -15,6 +15,11 @@ import com.monindo.protocol.modbus.ModbusProtocolException;
 import com.monindo.protocol.modbus.ModbusTimeoutException;
 import com.monindo.protocol.modbus.RegisterValues;
 import com.monindo.protocol.modbus.WordOrder;
+import com.monindo.protocol.modbus.points.Point;
+import com.monindo.protocol.modbus.points.PointMap;
+import com.monindo.protocol.modbus.points.PointValue;
+import com.monindo.protocol.modbus.points.ValueType;
+import java.io.StringReader;
 import com.monindo.protocol.modbus.serial.Parity;
 import com.monindo.protocol.modbus.serial.SerialSettings;
 import com.monindo.protocol.modbus.tls.ModbusTls;
@@ -49,6 +54,36 @@ class JavadocSnippetsTest {
         // @end
         assertThat(temperature).isEqualTo(20.5f);
         assertThat(energy).isEqualByComparingTo("23.45");
+    }
+
+    @Test
+    void buildPoints() {
+        // @start region=build-points
+        Point temperature = Point.inputRegister("temperature", 0)
+                .type(ValueType.INT16).scale(new BigDecimal("0.1")).measure("degC").build();
+        Point energy = Point.holdingRegister("energy", 10)
+                .type(ValueType.UINT32).wordOrder(WordOrder.CDAB).build();
+        PointMap map = PointMap.of(temperature, energy);
+
+        PointValue value = temperature.decode(RegisterValues.of(215));   // Decimal 21.5
+        RegisterValues raw = energy.encode(PointValue.of(70_000));       // 0x1170, 0x0001
+        // @end
+        assertThat(map.size()).isEqualTo(2);
+        assertThat(value).isEqualTo(PointValue.of(new BigDecimal("21.5")));
+        assertThat(raw).isEqualTo(RegisterValues.of(0x1170, 0x0001));
+    }
+
+    @Test
+    void readCsvMap() throws IOException {
+        // @start region=read-csv-map
+        String csv = """
+                name,address,type,order,scale
+                temperature,ir:0,int16,,0.1
+                energy,40011,uint32,cdab,
+                """;
+        PointMap map = PointMap.readCsv(new StringReader(csv)).requireValid();
+        // @end
+        assertThat(map.find("energy").orElseThrow().address()).isEqualTo(10);
     }
 
     @Test

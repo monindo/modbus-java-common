@@ -106,6 +106,7 @@ class ValuesTest {
                 .hasSizeLessThan(2 * DecodeException.HEX_PREFIX_BYTES + 60);
         assertThat(failure.exceptionCode()).isEmpty();
         assertThat(failure.reason()).isEqualTo(DecodeException.Reason.TOO_LONG);
+        assertThat(failure.detail()).isEqualTo("x");
     }
 
     @Test
