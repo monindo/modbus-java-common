@@ -20,9 +20,12 @@ import java.time.Duration;
  *   <li>The library calls {@link #open} first, and calls it once.</li>
  *   <li>One thread of the library reads and writes. {@link #close()} can come from another thread: it must make a
  *       blocked {@link #read} return or throw.</li>
+ *   <li>That thread is a platform thread, and so is the thread that calls {@link #close()}: the client and the server
+ *       of a serial line never call a channel from a virtual thread. A channel can block in native code. Only the
+ *       serial line waits then.</li>
  *   <li>{@link #read} waits at most the time limit for the first byte, then returns what is there.</li>
  *   <li>An {@link IOException} tells the library that the line failed. The library closes the channel. It asks the
- *       supplier for a new channel when it opens the line again.</li>
+ *       supplier for a new channel when it opens the line again. An unchecked exception has the same effect.</li>
  * </ul>
  */
 public interface SerialChannel extends Closeable {

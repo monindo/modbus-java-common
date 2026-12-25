@@ -3,6 +3,34 @@
 The changes in each released version of this library, the most recent first. Each version also has a release page on
 GitHub, with how to get the files and how to verify them.
 
+## 0.2.0 - 2026-12-25
+
+- Failures: `ModbusException.delivery()` tells if the request was not sent, was answered, or has an unknown result.
+  `tolerance()` names the setting that accepts the fault.
+- Failures: `ModbusTimeoutException.received()` tells what came back before the time limit. Examples are invalid bytes, a
+  wrong check value or another unit.
+- Statistics: `Statistics.unit(…)` and `units()` give the counters of each unit, for 256 units at most.
+  `DiagnosticEvent.unit()` gives the unit of an event.
+- Compatibility: the records `Statistics` and `DiagnosticEvent` have one more component. The earlier constructors stay.
+  Change the record patterns that take them apart.
+- Values: `getUint64`, `putUint64` and the type `UINT64` read and write unsigned 64-bit integers.
+  `RegisterValues.toByteArray()` gives the bytes.
+- Compatibility: `IntegerType` and `ValueType` have the new constant `UINT64`. A `switch` over all their constants needs
+  one more case.
+- Points: a point can be one bit of a register, with `Point.bit` or the column `bit` of a CSV point map. A register can
+  also be a `BOOL`: it is true when it is not 0.
+- Points: a value that a point refuses gives a `PointValueException` with a reason. It is a subclass of
+  `IllegalArgumentException`.
+- Points, correction: a float point now encodes to the nearest number. Before, some numbers lost their last digit, and the
+  largest were refused.
+- Serial line: the baud rate starts at 110 bit/s. Before, the lowest was 300 bit/s.
+- Serial line: the documentation of `SerialChannel` now gives its thread contract, for those who write an adapter.
+- Serial frames over UDP, correction: a late or double reply no longer answers the next request. An open that cannot find
+  the gateway closes its socket.
+- Security: the documentation tells how to turn on the certificate revocation check of the Java runtime.
+- Documentation: the pages have a new structure and new addresses. There is a new tutorial, and an issue form for protocol
+  anomalies.
+
 ## 0.1.3 - 2026-12-22
 
 - New package `com.monindo.protocol.modbus.points`. A `Point` has a name, a table, an address, a value type, a word
@@ -18,7 +46,6 @@ GitHub, with how to get the files and how to verify them.
 - A second `ModbusTls` build now fails with `IllegalStateException`. Call `identity(...)` again before you build again.
 - The library is now published in the Maven repository https://maven.monindo.com. Add this repository to your build.
 - The README links to the API documentation and the SBOM, and tells how to verify a file.
-- The README announces a commercial licence, available from February 2027. This release is under AGPL-3.0-only.
 
 ## 0.1.2 - 2026-12-19
 

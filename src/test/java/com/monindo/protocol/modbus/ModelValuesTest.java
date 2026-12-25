@@ -43,4 +43,27 @@ class ModelValuesTest {
         codes.put(1, 1L);
         assertThat(statistics.exceptionsByCode()).isEmpty();
     }
+
+    @Test
+    void failuresTellIfTheRequestCanHaveArrived() {
+        assertThat(new ModbusTimeoutException("t").delivery()).isEqualTo(Delivery.UNKNOWN);
+        assertThat(new ModbusTimeoutException("t").received()).isEmpty();
+        assertThat(new ModbusConnectionException("t").delivery()).isEqualTo(Delivery.UNKNOWN);
+        assertThat(new ModbusConnectionException("t", Delivery.NOT_SENT).delivery()).isEqualTo(Delivery.NOT_SENT);
+        assertThat(new ModbusOverloadException("t").delivery()).isEqualTo(Delivery.NOT_SENT);
+        assertThat(new ModbusProtocolException("t").tolerance()).isEmpty();
+        assertThat(new ModbusProtocolException("t", Delivery.ANSWERED, "X").tolerance()).contains("X");
+        assertThat(new ModbusExceptionResponse(FunctionCode.READ_COILS, ExceptionCode.ILLEGAL_DATA_ADDRESS)
+                .delivery()).isEqualTo(Delivery.ANSWERED);
+        DecodeException decode = DecodeException.tolerable(DecodeException.Reason.TRAILING_BYTES, "d", new byte[1],
+                "TRAILING_BYTES");
+        assertThat(decode.tolerance()).contains("TRAILING_BYTES");
+        assertThat(decode.delivery()).isEqualTo(Delivery.ANSWERED);
+        ModbusTimeoutException timeout = new ModbusTimeoutException("t", Delivery.UNKNOWN,
+                java.util.Set.of(Received.WRONG_CHECK), null);
+        assertThat(timeout.received()).containsExactly(Received.WRONG_CHECK);
+        org.assertj.core.api.Assertions.assertThatExceptionOfType(UnsupportedOperationException.class)
+                .isThrownBy(() -> timeout.received().clear());
+        assertThat(new DiagnosticEvent(DiagnosticEvent.Type.TIMEOUT, "p", "d").unit()).isEmpty();
+    }
 }

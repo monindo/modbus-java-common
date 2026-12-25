@@ -36,6 +36,8 @@ import java.util.Optional;
  *     <tr><th scope="row">{@code unit}</th><td>0 to 255</td><td>no unit</td></tr>
  *     <tr><th scope="row">{@code type}</th><td>a {@link ValueType#label()}</td>
  *         <td>{@code bool} or {@code uint16}</td></tr>
+ *     <tr><th scope="row">{@code bit}</th><td>the bit of a bool in a register, 0 to 15</td>
+ *         <td>the whole register</td></tr>
  *     <tr><th scope="row">{@code length}</th><td>registers of a text, 1 to 125</td><td>from the type</td></tr>
  *     <tr><th scope="row">{@code order}</th><td>{@code abcd}, {@code cdab}, {@code badc} or {@code dcba}</td>
  *         <td>{@code abcd}</td></tr>

@@ -5,6 +5,7 @@ import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.PortUnreachableException;
 import java.net.SocketAddress;
 import java.net.SocketTimeoutException;
 import java.time.Duration;
@@ -20,6 +21,9 @@ import java.util.function.Predicate;
  * <p>A master uses {@link #to(InetSocketAddress)}; a slave uses {@link #listen(InetSocketAddress, Predicate)}.
  */
 public final class UdpSerialChannel implements SerialChannel {
+
+    /** The most datagrams that one {@link #discardInput} drops, so that a peer that never stops cannot hold it. */
+    static final int DISCARD_MAX = 64;
 
     private static final int DATAGRAM_MAX = 1024;
 
@@ -66,7 +70,12 @@ public final class UdpSerialChannel implements SerialChannel {
         DatagramSocket fresh = local == null ? new DatagramSocket() : new DatagramSocket(local);
         if (remote != null) {
             InetSocketAddress resolved = new InetSocketAddress(remote.getHostString(), remote.getPort());
-            fresh.connect(resolved);
+            try {
+                fresh.connect(resolved);
+            } catch (IOException | RuntimeException e) {
+                fresh.close();
+                throw e;
+            }
             replyTo = resolved;
         }
         socket = fresh;
@@ -116,10 +125,34 @@ public final class UdpSerialChannel implements SerialChannel {
         opened().send(new DatagramPacket(copy, copy.length, target));
     }
 
+    /**
+     * Drops the datagrams that nobody read, at most {@value #DISCARD_MAX} on each call. It waits 1 ms for the socket
+     * to be empty. It does nothing before the channel is open.
+     */
     @Override
     public void discardInput() {
         pendingFrom = 0;
         pendingTo = 0;
+        DatagramSocket current = socket;
+        for (int i = 0; current != null && i < DISCARD_MAX; i++) {
+            if (!dropOne(current)) {
+                return;
+            }
+        }
+    }
+
+    private static boolean dropOne(DatagramSocket from) {
+        try {
+            from.setSoTimeout(1);
+            from.receive(new DatagramPacket(new byte[1], 1));
+            return true;
+        } catch (PortUnreachableException e) {
+            // The answer to an earlier datagram: datagrams can wait behind it.
+            return true;
+        } catch (IOException e) {
+            // Nothing waits, or the socket failed: the next read or write reports that.
+            return false;
+        }
     }
 
     @Override

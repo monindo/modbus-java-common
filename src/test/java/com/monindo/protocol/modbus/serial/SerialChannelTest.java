@@ -35,7 +35,8 @@ class SerialChannelTest {
         assertThat(fast.interFrameDelay().toNanos()).isEqualTo(1_750_000);
         assertThat(SerialSettings.DEFAULT.parity()).isEqualTo(Parity.EVEN);
         assertThat(SerialMode.values()).startsWith(SerialMode.RTU);
-        assertThatIllegalArgumentException().isThrownBy(() -> SerialSettings.of(299, Parity.ODD));
+        assertThatIllegalArgumentException().isThrownBy(() -> SerialSettings.of(109, Parity.ODD));
+        assertThat(SerialSettings.of(110, Parity.EVEN).interFrameDelay()).isEqualTo(Duration.ofMillis(350));
         assertThatIllegalArgumentException().isThrownBy(() -> SerialSettings.of(4_000_001, Parity.ODD));
         assertThatIllegalArgumentException().isThrownBy(() -> new SerialSettings(9600, 6, Parity.ODD, 1));
         assertThatIllegalArgumentException().isThrownBy(() -> new SerialSettings(9600, 9, Parity.ODD, 1));
@@ -156,6 +157,46 @@ class SerialChannelTest {
             }
         }
         UdpSerialChannel.to(new InetSocketAddress("127.0.0.1", 9)).close();
+    }
+
+    /** A late or double reply waits in the socket: the answer of the next request must not be that one. */
+    @Test
+    void discardInputAlsoDropsTheDatagramsThatNobodyRead() throws Exception {
+        byte[] buffer = new byte[16];
+        try (UdpSerialChannel slave = UdpSerialChannel.listen(
+                new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), InetAddress::isLoopbackAddress)) {
+            slave.open(SerialSettings.DEFAULT);
+            try (UdpSerialChannel master = UdpSerialChannel.to(
+                    new InetSocketAddress("127.0.0.1", slave.localPort()))) {
+                master.discardInput();
+                master.open(SerialSettings.DEFAULT);
+                master.write(new byte[] {1});
+                assertThat(slave.read(buffer, 0, 16, SECOND)).isOne();
+                for (byte late = 2; late < 5; late++) {
+                    slave.write(new byte[] {late});
+                }
+                Thread.sleep(50);
+                master.discardInput();
+                slave.write(new byte[] {9});
+                assertThat(master.read(buffer, 0, 16, SECOND)).isOne();
+                assertThat(buffer[0]).isEqualTo((byte) 9);
+                // A peer that never stops cannot hold the caller: one call drops a limited number.
+                for (int i = 0; i < UdpSerialChannel.DISCARD_MAX + 1; i++) {
+                    slave.write(new byte[] {7});
+                }
+                Thread.sleep(50);
+                master.discardInput();
+                assertThat(master.read(buffer, 0, 16, SECOND)).isOne();
+                assertThat(master.read(buffer, 0, 16, SHORT)).isZero();
+            }
+        }
+    }
+
+    @Test
+    void aGatewayWithoutAnAddressFailsTheOpen() {
+        UdpSerialChannel lost = UdpSerialChannel.to(InetSocketAddress.createUnresolved("gateway.invalid", 9));
+        assertThatExceptionOfType(IOException.class).isThrownBy(() -> lost.open(SerialSettings.DEFAULT));
+        assertThat(lost.localPort()).isEqualTo(-1);
     }
 
     @Test

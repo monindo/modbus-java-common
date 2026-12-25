@@ -337,4 +337,47 @@ class DataTypesTest {
         assertThat(second).isEqualTo(RegisterValues.of(1, 2));
         assertThat(RegisterValues.builder().build().size()).isZero();
     }
+
+    /** For a 16-bit value, only the byte part of the order applies: BADC and DCBA swap its two bytes. */
+    @Test
+    void ordersPlaceTheBytesOfA16BitValue() {
+        Map<WordOrder, Integer> expected = Map.of(ABCD, 0x1122, CDAB, 0x1122, BADC, 0x2211, DCBA, 0x2211);
+        expected.forEach((order, register) -> {
+            RegisterValues registers = RegisterValues.of(register);
+            assertThat(registers.getUint16(0, order)).isEqualTo(0x1122);
+            assertThat(registers.getInt16(0, order)).isEqualTo(0x1122);
+            assertThat(RegisterValues.builder().putUint16(0x1122, order).build()).isEqualTo(registers);
+            assertThat(RegisterValues.builder().putInt16(0x1122, order).build()).isEqualTo(registers);
+        });
+    }
+
+    @Test
+    void unsigned64BitValuesUseTheWholeRange() {
+        java.math.BigInteger max = java.math.BigInteger.TWO.pow(64).subtract(java.math.BigInteger.ONE);
+        java.math.BigInteger mixed = new java.math.BigInteger("FEDCBA9876543210", 16);
+        Map<WordOrder, RegisterValues> expected = Map.of(
+                ABCD, RegisterValues.of(0xFEDC, 0xBA98, 0x7654, 0x3210),
+                CDAB, RegisterValues.of(0x3210, 0x7654, 0xBA98, 0xFEDC),
+                BADC, RegisterValues.of(0xDCFE, 0x98BA, 0x5476, 0x1032),
+                DCBA, RegisterValues.of(0x1032, 0x5476, 0x98BA, 0xDCFE));
+        expected.forEach((order, registers) -> {
+            assertThat(registers.getUint64(0, order)).isEqualTo(mixed);
+            assertThat(RegisterValues.builder().putUint64(mixed, order).build()).isEqualTo(registers);
+        });
+        assertThat(RegisterValues.of(0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF).getUint64(0, ABCD)).isEqualTo(max);
+        assertThat(RegisterValues.builder().putDecimal(new BigDecimal(max, 2), IntegerType.UINT64, ABCD, 2).build()
+                .getDecimal(0, IntegerType.UINT64, ABCD, 2)).isEqualTo(new BigDecimal(max, 2));
+        assertThatIllegalArgumentException().isThrownBy(
+                () -> RegisterValues.builder().putUint64(max.add(java.math.BigInteger.ONE), ABCD));
+        assertThatIllegalArgumentException().isThrownBy(
+                () -> RegisterValues.builder().putUint64(java.math.BigInteger.ONE.negate(), ABCD));
+        assertThatIllegalArgumentException().isThrownBy(
+                () -> RegisterValues.builder().putDecimal(new BigDecimal(max), IntegerType.INT64, ABCD, 0));
+    }
+
+    @Test
+    void theBytesAreThoseOfTheLine() {
+        assertThat(RegisterValues.of(0x1234, 0xFF00).toByteArray()).containsExactly(0x12, 0x34, 0xFF, 0x00);
+        assertThat(RegisterValues.of().toByteArray()).isEmpty();
+    }
 }

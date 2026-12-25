@@ -68,8 +68,11 @@ class PointTest {
             assertThatIllegalArgumentException().isThrownBy(() -> Point.coil(name, 0).build());
         }
         assertThatIllegalArgumentException().isThrownBy(() -> Point.coil("a", 0).type(ValueType.INT16).build());
+        assertThatIllegalArgumentException().isThrownBy(() -> Point.coil("a", 0).bit(1).build());
         assertThatIllegalArgumentException().isThrownBy(
-                () -> Point.holdingRegister("a", 0).type(ValueType.BOOL).build());
+                () -> Point.holdingRegister("a", 0).type(ValueType.UINT16).bit(1).build());
+        assertThatIllegalArgumentException().isThrownBy(() -> Point.holdingRegister("a", 0).bit(16));
+        assertThatIllegalArgumentException().isThrownBy(() -> Point.holdingRegister("a", 0).bit(-1));
         assertThatIllegalArgumentException().isThrownBy(
                 () -> Point.holdingRegister("a", 0).type(ValueType.STRING).build());
         assertThatIllegalArgumentException().isThrownBy(() -> Point.holdingRegister("a", 0).length(2).build());
@@ -104,7 +107,7 @@ class PointTest {
             PointValue value = p.decode(p.encode(PointValue.of(-42)));
             assertThat(((PointValue.Decimal) value).value()).isEqualByComparingTo("-42");
         }
-        for (ValueType type : new ValueType[] {ValueType.UINT16, ValueType.UINT32}) {
+        for (ValueType type : new ValueType[] {ValueType.UINT16, ValueType.UINT32, ValueType.UINT64}) {
             Point p = of(type);
             assertThat(p.decode(p.encode(PointValue.of(42)))).isEqualTo(PointValue.of(42));
             assertThatIllegalArgumentException().isThrownBy(() -> p.encode(PointValue.of(-1)));
@@ -159,5 +162,117 @@ class PointTest {
         assertThat(Table.values()).extracting(Table::maxRead).containsExactly(2000, 2000, 125, 125);
         assertThat(Table.values()).extracting(Table::maxWrite).containsExactly(1968, 0, 0, 123);
         assertThat(Table.values()).extracting(Table::writable).containsExactly(true, false, false, true);
+    }
+
+    @Test
+    void aBoolCanBeABitOfARegisterOrTheWholeRegister() {
+        Point whole = Point.holdingRegister("w", 0).type(ValueType.BOOL).build();
+        assertThat(whole.bit()).isEmpty();
+        assertThat(whole.decode(RegisterValues.of(0))).isEqualTo(PointValue.of(false));
+        assertThat(whole.decode(RegisterValues.of(0x0100))).isEqualTo(PointValue.of(true));
+        Point third = Point.inputRegister("b", 0).bit(3).build();
+        assertThat(third.type()).isEqualTo(ValueType.BOOL);
+        assertThat(third.bit()).hasValue(3);
+        assertThat(third).hasToString("Point[b, ir:0, bool, bit 3]").isNotEqualTo(
+                Point.inputRegister("b", 0).bit(4).build());
+        assertThat(third.decode(RegisterValues.of(0x0008))).isEqualTo(PointValue.of(true));
+        assertThat(third.decode(RegisterValues.of(0xFFF7))).isEqualTo(PointValue.of(false));
+        // The byte order applies first: bit 3 of the value is bit 3 of the high byte on the line.
+        for (WordOrder order : new WordOrder[] {WordOrder.BADC, WordOrder.DCBA}) {
+            Point swapped = Point.inputRegister("b", 0).bit(3).wordOrder(order).build();
+            assertThat(swapped.decode(RegisterValues.of(0x0800))).isEqualTo(PointValue.of(true));
+            assertThat(swapped.decode(RegisterValues.of(0x0008))).isEqualTo(PointValue.of(false));
+        }
+    }
+
+    private static PointValueException.Reason refusal(Point point, PointValue value) {
+        return org.assertj.core.api.Assertions.catchThrowableOfType(PointValueException.class,
+                () -> point.encode(value)).reason();
+    }
+
+    @Test
+    void refusalsAreTyped() {
+        Point whole = Point.holdingRegister("p", 0).build();
+        assertThat(refusal(whole, PointValue.of("1"))).isEqualTo(PointValueException.Reason.WRONG_KIND);
+        assertThat(refusal(whole, PointValue.of(true))).isEqualTo(PointValueException.Reason.WRONG_KIND);
+        assertThat(refusal(whole, number("1.5"))).isEqualTo(PointValueException.Reason.NOT_EXACT);
+        assertThat(refusal(whole, PointValue.of(65_536))).isEqualTo(PointValueException.Reason.OUT_OF_RANGE);
+        assertThat(refusal(whole, number("1E+500"))).isEqualTo(PointValueException.Reason.OUT_OF_RANGE);
+        assertThat(refusal(of(ValueType.FLOAT32), number("1E+300")))
+                .isEqualTo(PointValueException.Reason.OUT_OF_RANGE);
+        assertThat(refusal(of(ValueType.STRING), PointValue.of("seven c")))
+                .isEqualTo(PointValueException.Reason.TEXT_TOO_LONG);
+        assertThat(refusal(of(ValueType.STRING), PointValue.of("\u20ac")))
+                .isEqualTo(PointValueException.Reason.TEXT_NOT_ENCODABLE);
+        assertThat(refusal(Point.holdingRegister("p", 0).bit(1).build(), PointValue.of(true)))
+                .isEqualTo(PointValueException.Reason.NOT_WRITABLE);
+        assertThat(new PointValueException(PointValueException.Reason.NOT_WRITABLE, "m")).hasMessage("m");
+    }
+
+    private static double float64(Point point, String text) {
+        return point.encode(number(text)).getDouble(0, WordOrder.CDAB);
+    }
+
+    private static float float32(Point point, String text) {
+        return point.encode(number(text)).getFloat(0, WordOrder.CDAB);
+    }
+
+    @Test
+    void aFloat64TakesTheNearestNumber() {
+        Point wide = of(ValueType.FLOAT64);
+        assertThat(float64(wide, "0.30000000000000004")).isEqualTo(0.30000000000000004);
+        assertThat(float64(wide, "1.7976931348623157E308")).isEqualTo(Double.MAX_VALUE);
+        assertThat(float64(wide, "-1.7976931348623157E308")).isEqualTo(-Double.MAX_VALUE);
+        assertThat(float64(wide, "12345678901234567890")).isEqualTo(1.2345678901234567E19);
+        assertThat(float64(wide, "4.9E-324")).isEqualTo(Double.MIN_VALUE);
+        assertThat(float64(wide, "2.225073858507201E-308")).isEqualTo(2.225073858507201E-308);
+    }
+
+    @Test
+    void aFloat32TakesTheNearestNumber() {
+        Point narrow = of(ValueType.FLOAT32);
+        // Halfway between 1 and the next float: the tie goes to the even number. Just above it, the next float.
+        assertThat(float32(narrow, "1.000000059604644775390625")).isEqualTo(1.0f);
+        assertThat(float32(narrow, "1.000000059604644775380625")).isEqualTo(1.0f);
+        assertThat(float32(narrow, "1.000000059604644775400625")).isEqualTo(1.0000001f);
+        assertThat(float32(narrow, "1.4E-45")).isEqualTo(Float.MIN_VALUE);
+        assertThat(float32(narrow, "-3.4028235E38")).isEqualTo(-Float.MAX_VALUE);
+    }
+
+    @Test
+    void aScaleOfOneAndAnOffsetAreExactForAFloat() {
+        Point p = Point.holdingRegister("p", 0).type(ValueType.FLOAT64).wordOrder(WordOrder.CDAB)
+                .scale(new BigDecimal("1.00")).offset(new BigDecimal("1000")).build();
+        assertThat(float64(p, "1000.30000000000000001")).isEqualTo(0.3);
+        assertThat(float64(p, "1000.300000000000000044")).isEqualTo(0.30000000000000004);
+    }
+
+    @Test
+    void aNegativeScaleRoundsAFloatOnce() {
+        Point p = Point.holdingRegister("p", 0).type(ValueType.FLOAT64).wordOrder(WordOrder.CDAB)
+                .scale(new BigDecimal("-0.1")).build();
+        assertThat(float64(p, "-0.030000000000000004")).isEqualTo(0.30000000000000004);
+        assertThat(float64(p, "1.7976931348623157E307")).isEqualTo(-Double.MAX_VALUE);
+    }
+
+    @Test
+    void aFloatTypeRefusesOnlyWhatDoesNotRoundToAFiniteNumber() {
+        Point wide = of(ValueType.FLOAT64);
+        assertThat(float64(wide, "1.7976931348623158E308")).isEqualTo(Double.MAX_VALUE);
+        assertThat(refusal(wide, number("1.7976931348623159E308")))
+                .isEqualTo(PointValueException.Reason.OUT_OF_RANGE);
+        Point narrow = of(ValueType.FLOAT32);
+        assertThat(float32(narrow, "3.40282356E38")).isEqualTo(Float.MAX_VALUE);
+        assertThat(refusal(narrow, number("-3.4028236E38"))).isEqualTo(PointValueException.Reason.OUT_OF_RANGE);
+    }
+
+    /** The exact decimal of a very small double has more decimals than a point accepts; the short one does not. */
+    @Test
+    void aValueHasALimitOfDecimals() {
+        Point p = of(ValueType.FLOAT64);
+        assertThat(float64(p, "1E-400")).isZero();
+        assertThat(refusal(p, number("1E-401"))).isEqualTo(PointValueException.Reason.OUT_OF_RANGE);
+        assertThat(refusal(p, PointValue.of(new BigDecimal(1E-200)))).isEqualTo(PointValueException.Reason.OUT_OF_RANGE);
+        assertThat(p.encode(PointValue.of(BigDecimal.valueOf(1E-200))).getDouble(0, WordOrder.CDAB)).isEqualTo(1E-200);
     }
 }

@@ -18,6 +18,12 @@ A channel carries raw bytes. The client and the server find the frames.
 
 A channel that you write must obey `read` time limits. A `read` or `write` that does not return stops the line.
 
+### Threads
+
+- A method can block in native code. The client and the server never call it on a virtual thread.
+- One platform thread for each line calls all methods but `close()`.
+- `close()` can come from another thread while a `read` or a `write` waits. It must end that wait.
+
 ## SerialSettings
 
 `SerialSettings.DEFAULT` is 19200 bit/s, 8 data bits, even parity, 1 stop bit.
@@ -25,9 +31,11 @@ A channel that you write must obey `read` time limits. A `read` or `write` that 
 
 | Value | Range |
 |---|---|
-| baud rate | 300 to 4 000 000 |
+| baud rate | 110 to 4 000 000 |
 | data bits | 7 or 8 |
 | stop bits | 1 or 2 |
+
+RTU needs 8 data bits. `ModbusClient.serial` and `ModbusServer.serial` refuse RTU with 7.
 
 ## Timing
 
@@ -36,6 +44,8 @@ The receiver does not measure the gaps between characters: an operating system d
 It finds RTU frames by their length and CRC.
 A silence ends an incomplete frame. You set this silence in the client or server builder (default 50 ms).
 Set it above the delays of your serial adapter.
+
+At 110 bit/s, the longest RTU frame takes about 26 s. Set the time limits of the client above that.
 
 ## Frames over TCP and UDP
 

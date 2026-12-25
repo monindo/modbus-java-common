@@ -44,4 +44,4 @@ You need the `keytool` command of the JDK. Replace `changeit` with your own pass
    keytool -importcert -alias ca -keystore trust.p12 -storepass changeit -file ca.cer -noprompt
    ```
 
-For the meaning of the settings, read the [TLS reference](tls-reference.md).
+For the meaning of the settings, read the [TLS reference](../reference/tls.md).

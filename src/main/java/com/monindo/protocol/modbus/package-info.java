@@ -36,12 +36,13 @@
  * {@link ModbusExceptionResponse}, {@link ModbusTimeoutException}, {@link ModbusConnectionException},
  * {@link ModbusOverloadException}, {@link ModbusProtocolException} or {@link DecodeException}. The message of a
  * failure never holds a secret, and holds at most a short hexadecimal prefix of the bytes of the peer. The
- * description of {@link ModbusException} shows how to tell them apart.
+ * description of {@link ModbusException} shows how to tell them apart. {@link ModbusException#delivery()} tells if the request can
+ * have reached the device, and {@link ModbusTimeoutException#received()} what arrived in place of the answer.
  *
  * <h2>Diagnostics</h2>
  * A client or a server sends each {@link DiagnosticEvent} to a {@link DiagnosticListener}, and writes it to the
  * {@link System.Logger} named {@code com.monindo.protocol.modbus}. Its {@code statistics()} method gives the
- * {@link Statistics}: the counters of requests, answers and events.
+ * {@link Statistics}: the counters of requests, answers and events, for all units and for each one.
  *
  * @spec https://www.modbus.org/file/secure/modbusprotocolspecification.pdf
  *       MODBUS Application Protocol Specification V1.1b3

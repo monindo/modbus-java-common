@@ -74,6 +74,15 @@ class JavadocSnippetsTest {
     }
 
     @Test
+    void registerBit() {
+        // @start region=register-bit
+        Point running = Point.holdingRegister("running", 7).bit(3).build();   // bit 3 of register 7
+        PointValue on = running.decode(RegisterValues.of(0x0008));            // Bit true
+        // @end
+        assertThat(on).isEqualTo(PointValue.of(true));
+    }
+
+    @Test
     void readCsvMap() throws IOException {
         // @start region=read-csv-map
         String csv = """

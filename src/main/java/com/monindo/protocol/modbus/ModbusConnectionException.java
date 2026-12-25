@@ -5,7 +5,7 @@ package com.monindo.protocol.modbus;
  * closed.
  *
  * <p>A request that fails with this exception after it was sent can have reached the device: a write can have been
- * done. Read the value to know.
+ * done. {@link #delivery()} tells if the request was sent.
  */
 public final class ModbusConnectionException extends ModbusException {
 
@@ -18,5 +18,15 @@ public final class ModbusConnectionException extends ModbusException {
      */
     public ModbusConnectionException(String message) {
         super(message);
+    }
+
+    /**
+     * Creates the failure of a request.
+     *
+     * @param message  the description, without secrets or raw peer data
+     * @param delivery if the request can have reached the device
+     */
+    public ModbusConnectionException(String message, Delivery delivery) {
+        super(message, delivery, null);
     }
 }

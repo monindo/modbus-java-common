@@ -4,7 +4,7 @@ import java.util.Objects;
 
 /**
  * The server answered the request with an exception response: it did not do the request as asked.
- * {@link #exceptionCode()} tells why.
+ * {@link #exceptionCode()} tells why. {@link #delivery()} is {@link Delivery#ANSWERED}.
  *
  * {@snippet :
  * if (failure instanceof ModbusExceptionResponse refused
@@ -31,7 +31,7 @@ public final class ModbusExceptionResponse extends ModbusException {
      */
     public ModbusExceptionResponse(FunctionCode function, ExceptionCode code) {
         super("Exception " + Objects.requireNonNull(code, "code").value() + " (" + code.name() + ") to function "
-                + Objects.requireNonNull(function, "function").value());
+                + Objects.requireNonNull(function, "function").value(), Delivery.ANSWERED, null);
         this.function = function.value();
         this.code = code.value();
     }

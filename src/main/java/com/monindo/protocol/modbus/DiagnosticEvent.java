@@ -1,6 +1,7 @@
 package com.monindo.protocol.modbus;
 
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Something that a client or a server observed: a connection change, a time-out, a refusal or a fault of the peer.
@@ -12,8 +13,9 @@ import java.util.Objects;
  * @param type   what happened
  * @param peer   the other side, for example an address and a port, or an empty string
  * @param detail a description for people
+ * @param unit   the unit that the event is about, or empty when it is about none, such as a connection change
  */
-public record DiagnosticEvent(Type type, String peer, String detail) {
+public record DiagnosticEvent(Type type, String peer, String detail, Optional<UnitId> unit) {
 
     /** The kinds of event. */
     public enum Type {
@@ -53,11 +55,25 @@ public record DiagnosticEvent(Type type, String peer, String detail) {
      * @param type   what happened
      * @param peer   the other side, or an empty string
      * @param detail a description
+     * @param unit   the unit, or empty
      * @throws NullPointerException if an argument is {@code null}
      */
     public DiagnosticEvent {
         Objects.requireNonNull(type, "type");
         Objects.requireNonNull(peer, "peer");
         Objects.requireNonNull(detail, "detail");
+        Objects.requireNonNull(unit, "unit");
+    }
+
+    /**
+     * Creates an event that is about no unit.
+     *
+     * @param type   what happened
+     * @param peer   the other side, or an empty string
+     * @param detail a description
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    public DiagnosticEvent(Type type, String peer, String detail) {
+        this(type, peer, detail, Optional.empty());
     }
 }

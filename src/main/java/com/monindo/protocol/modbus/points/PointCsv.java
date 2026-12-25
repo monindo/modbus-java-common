@@ -21,6 +21,8 @@ final class PointCsv {
     private static final int MAX_NAME = 64;
     private static final List<String> COLUMNS = List.of("name", "unit", "address", "type", "length", "order", "scale",
             "offset", "measure");
+    /** Written only when a point uses it, so that the files of maps without it do not change. */
+    private static final String BIT = "bit";
 
     private PointCsv() {
     }
@@ -92,7 +94,7 @@ final class PointCsv {
             problem(problems, 1, "the header needs the columns name and address");
             return null;
         }
-        List<String> unknown = header.stream().filter(h -> !COLUMNS.contains(h)).toList();
+        List<String> unknown = header.stream().filter(h -> !COLUMNS.contains(h) && !h.equals(BIT)).toList();
         unknown.forEach(h -> problem(problems, 1, "unknown column '" + h + "'"));
         if (!unknown.isEmpty()) {
             return null;
@@ -139,6 +141,9 @@ final class PointCsv {
         }
         if (f.containsKey("length")) {
             b.length(whole(f.get("length"), 1, 125, "length"));
+        }
+        if (f.containsKey(BIT)) {
+            b.bit(whole(f.get(BIT), 0, 15, BIT));
         }
         // A file without an order means ABCD: the format of the command-line tool.
         b.wordOrder(order(f.getOrDefault("order", "abcd")));
@@ -241,12 +246,21 @@ final class PointCsv {
     }
 
     static void write(PointMap map, Appendable out) throws IOException {
-        line(out, COLUMNS);
+        boolean bits = map.points().stream().anyMatch(p -> p.bit().isPresent());
+        List<String> header = new ArrayList<>(COLUMNS);
+        if (bits) {
+            header.add(BIT);
+        }
+        line(out, header);
         for (Point p : map) {
-            line(out, List.of(p.name(), p.unit().map(u -> Integer.toString(u.value())).orElse(""),
+            List<String> fields = new ArrayList<>(List.of(p.name(), p.unit().map(u -> Integer.toString(u.value())).orElse(""),
                     p.table().label() + ":" + p.address(), p.type().label(), Integer.toString(p.length()),
                     p.wordOrder().name().toLowerCase(Locale.ROOT), p.scale().toPlainString(), p.offset().toPlainString(),
                     p.measure().orElse("")));
+            if (bits) {
+                fields.add(p.bit().isPresent() ? Integer.toString(p.bit().getAsInt()) : "");
+            }
+            line(out, fields);
         }
     }
 

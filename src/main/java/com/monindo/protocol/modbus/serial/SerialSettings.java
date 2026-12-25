@@ -5,14 +5,14 @@ import java.util.Objects;
 
 /**
  * The settings of a serial line: speed, data bits, parity and stop bits. All devices on one line use the same
- * settings. RTU needs 8 data bits; ASCII usually has 7.
+ * settings. RTU needs 8 data bits; ASCII usually has 7. A line with 5 or 6 data bits cannot carry Modbus.
  *
  * {@snippet class=JavadocSnippetsTest region=serial-settings}
  *
  * <p>The settings also give the silences that delimit RTU frames, from section 2.5.1.1 of the serial line
  * specification.
  *
- * @param baudRate the speed in bits per second, 300 to 4000000
+ * @param baudRate the speed in bits per second, 110 to 4000000
  * @param dataBits 7 or 8
  * @param parity   the parity
  * @param stopBits 1 or 2
@@ -27,7 +27,7 @@ public record SerialSettings(int baudRate, int dataBits, Parity parity, int stop
     /**
      * Creates settings.
      *
-     * @param baudRate 300 to 4000000
+     * @param baudRate 110 to 4000000
      * @param dataBits 7 or 8
      * @param parity   the parity
      * @param stopBits 1 or 2
@@ -35,7 +35,7 @@ public record SerialSettings(int baudRate, int dataBits, Parity parity, int stop
      */
     public SerialSettings {
         Objects.requireNonNull(parity, "parity");
-        if (baudRate < 300 || baudRate > 4_000_000 || dataBits < 7 || dataBits > 8 || stopBits < 1 || stopBits > 2) {
+        if (baudRate < 110 || baudRate > 4_000_000 || dataBits < 7 || dataBits > 8 || stopBits < 1 || stopBits > 2) {
             throw new IllegalArgumentException("serial setting out of range");
         }
     }
@@ -44,7 +44,7 @@ public record SerialSettings(int baudRate, int dataBits, Parity parity, int stop
      * Gives the settings of a line with a speed and a parity, and the stop bits that the specification asks for: 1
      * with a parity bit, 2 without.
      *
-     * @param baudRate the speed in bits per second, 300 to 4000000
+     * @param baudRate the speed in bits per second, 110 to 4000000
      * @param parity   the parity
      * @return the settings, with 8 data bits
      * @throws IllegalArgumentException if the speed is out of range

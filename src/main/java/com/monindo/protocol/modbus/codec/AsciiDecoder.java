@@ -23,6 +23,8 @@ public final class AsciiDecoder {
     private int size;
     private boolean inFrame;
     private long errors;
+    private long wrongChecks;
+    private long noise;
     private int end = '\n';
 
     /** Creates a decoder. */
@@ -46,7 +48,8 @@ public final class AsciiDecoder {
                 reset();
                 inFrame = true;
             } else if (!inFrame) {
-                continue;
+                // The end of a frame that was discarded is not noise.
+                noise += c == '\r' || (c & 0xFF) == end ? 0 : 1;
             } else if ((c & 0xFF) == end) {
                 complete(frames);
             } else if (size == buffer.length) {
@@ -111,6 +114,24 @@ public final class AsciiDecoder {
         return errors;
     }
 
+    /**
+     * Counts the complete frames whose LRC is wrong. It is a part of {@link #errors()}.
+     *
+     * @return the count
+     */
+    public long wrongChecks() {
+        return wrongChecks;
+    }
+
+    /**
+     * Counts the characters outside a frame.
+     *
+     * @return the count
+     */
+    public long noise() {
+        return noise;
+    }
+
     private void complete(List<SerialFrame> frames) {
         inFrame = false;
         if (size == 0 || buffer[size - 1] != '\r') {
@@ -121,6 +142,7 @@ public final class AsciiDecoder {
                 frames.add(AsciiFramer.content(characters, characters));
             } catch (DecodeException e) {
                 errors++;
+                wrongChecks += e.reason() == DecodeException.Reason.BAD_CHECKSUM ? 1 : 0;
             }
         }
         size = 0;

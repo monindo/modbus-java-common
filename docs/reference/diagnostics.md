@@ -13,7 +13,26 @@ Each failure is a subclass of `ModbusException`.
 | `ModbusProtocolException` | an answer did not agree with its request |
 | `DecodeException` | bytes did not follow the protocol |
 
-A write that ends with a time-out or a lost connection can be done or not done. Read the value to know.
+`delivery()` of a failure tells if the device can have received the request:
+
+| `Delivery` | Meaning | A write |
+|---|---|---|
+| `NOT_SENT` | no byte of the request was sent | is not done; you can send it again |
+| `UNKNOWN` | the request was sent, or a part of it, and no answer came | can be done or not done: read the value |
+| `ANSWERED` | the device answered | an exception response refuses it; after another fault, read the value |
+
+`tolerance()` names the builder setting that accepts the fault, for example `ClientTolerance.EXTRA_DATA`. It is empty
+when no setting accepts it.
+
+`received()` of a `ModbusTimeoutException` tells what came in place of the answer. It can have several values:
+
+| `Received` | Meaning | Look at |
+|---|---|---|
+| empty | nothing came | the power, the wires, the address of the device |
+| `INVALID_BYTES` | bytes that are not a frame | the speed and the parity, a second master |
+| `WRONG_CHECK` | a frame with a wrong CRC or LRC | the wires, the end of the line, noise |
+| `OTHER_UNIT` | a frame from another unit | two devices with one address, a late answer |
+| `WRONG_PROTOCOL_ID` | a TCP response whose protocol id is not 0 | the gateway or the device |
 
 ## Events
 
@@ -34,7 +53,8 @@ An exception from the listener is ignored.
 | `MODEL_FAILURE` | the data model or a policy of the application failed |
 | `FAULT_TOLERATED` | a fault was accepted because a tolerance of the builder permits it |
 
-An event holds a type, a peer and a short text. It holds no key, no password and no raw message.
+An event holds a type, a peer, a short text and, when it is about one unit, the unit id. It holds no key, no password
+and no raw message.
 
 ## Log
 
@@ -68,3 +88,6 @@ The counters stay exact. A line holds no bytes of a message.
 
 `statistics()` gives the number of requests, successes, exceptions by code, events by type, dropped events,
 serial checksum errors and discarded serial bytes.
+
+`statistics().unit(id)` gives the requests, the successes, the exceptions by code and the events of one unit. A unit
+without requests has only zeros. `statistics().units()` gives all the units that have a count, at most 256.

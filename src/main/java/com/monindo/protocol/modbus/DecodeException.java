@@ -9,7 +9,7 @@ import java.util.Optional;
  *
  * <p>A client stage fails with it when the answer cannot be decoded: for example, its byte count does not agree with
  * its length, or its function code is not the one of the request. {@link #reason()} tells what is wrong. The message holds at most
- * {@value #HEX_PREFIX_BYTES} bytes of the input, in hexadecimal.
+ * {@value #HEX_PREFIX_BYTES} bytes of the input, in hexadecimal. {@link #delivery()} is {@link Delivery#ANSWERED}.
  */
 public final class DecodeException extends ModbusException {
 
@@ -47,8 +47,8 @@ public final class DecodeException extends ModbusException {
     /** The description, without the reason and the input. */
     private final String detail;
 
-    private DecodeException(Reason reason, int exceptionCode, String detail, String message) {
-        super(message);
+    private DecodeException(Reason reason, int exceptionCode, String detail, String message, String tolerance) {
+        super(message, Delivery.ANSWERED, tolerance);
         this.detail = detail;
         this.reason = reason;
         this.exceptionCode = exceptionCode;
@@ -76,12 +76,30 @@ public final class DecodeException extends ModbusException {
      * @return the failure
      */
     public static DecodeException forRequest(Reason reason, int exceptionCode, String detail, byte[] input) {
+        return create(reason, exceptionCode, detail, input, null);
+    }
+
+    /**
+     * Creates a decode failure that a tolerance of the builder accepts.
+     *
+     * @param reason    why the input is not valid
+     * @param detail    a fixed description, without peer data
+     * @param input     the rejected input; only a short prefix goes into the message
+     * @param tolerance the name of the tolerance
+     * @return the failure
+     */
+    public static DecodeException tolerable(Reason reason, String detail, byte[] input, String tolerance) {
+        return create(reason, 0, detail, input, Objects.requireNonNull(tolerance, "tolerance"));
+    }
+
+    private static DecodeException create(Reason reason, int exceptionCode, String detail, byte[] input,
+            String tolerance) {
         Objects.requireNonNull(reason, "reason");
         int shown = Math.min(input.length, HEX_PREFIX_BYTES);
         String hex = HexFormat.of().formatHex(input, 0, shown) + (shown < input.length ? "..." : "");
         Objects.requireNonNull(detail, "detail");
         return new DecodeException(reason, exceptionCode, detail,
-                reason + ": " + detail + " (" + input.length + " bytes: " + hex + ")");
+                reason + ": " + detail + " (" + input.length + " bytes: " + hex + ")", tolerance);
     }
 
     /**

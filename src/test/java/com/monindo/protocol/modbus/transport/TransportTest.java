@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
+import com.monindo.protocol.modbus.UnitStatistics;
+import com.monindo.protocol.modbus.Received;
 import com.monindo.protocol.modbus.DataBytes;
 import com.monindo.protocol.modbus.DecodeException;
 import com.monindo.protocol.modbus.DiagnosticEvent;
@@ -55,9 +57,9 @@ class TransportTest {
         })) {
             events.emit(DiagnosticEvent.Type.TIMEOUT, "p", "a");
             events.emit(DiagnosticEvent.Type.TIMEOUT, "p", "b");
-            events.request();
-            events.success();
-            events.exception(2);
+            events.request(SLAVE);
+            events.success(SLAVE);
+            events.exception(SLAVE, 2);
             events.serial(3, 4);
             assertThat(two.await(10, TimeUnit.SECONDS)).isTrue();
             var statistics = events.statistics();
@@ -299,6 +301,130 @@ class TransportTest {
             Thread.currentThread().interrupt();
             assertThatExceptionOfType(IOException.class).isThrownBy(() -> link.send(SLAVE, PDU));
             assertThat(Thread.interrupted()).isTrue();
+        }
+    }
+
+    @Test
+    void eachUnitHasItsCounters() {
+        UnitId other = new UnitId(255);
+        try (Events events = new Events(null)) {
+            events.request(SLAVE);
+            events.success(SLAVE);
+            events.request(other);
+            events.exception(other, 2);
+            events.emit(DiagnosticEvent.Type.TIMEOUT, other, "p", "a");
+            events.emit(DiagnosticEvent.Type.CONNECTED, "p", "about no unit");
+            var statistics = events.statistics();
+            assertThat(statistics.requests()).isEqualTo(2);
+            assertThat(statistics.units()).containsOnlyKeys(SLAVE, other);
+            assertThat(statistics.unit(SLAVE).successes()).isOne();
+            assertThat(statistics.unit(SLAVE).events()).isEmpty();
+            assertThat(statistics.unit(other).exceptionsByCode()).containsEntry(2, 1L);
+            assertThat(statistics.unit(other).count(DiagnosticEvent.Type.TIMEOUT)).isOne();
+            assertThat(events.statistics(other)).isEqualTo(statistics.unit(other));
+            assertThat(events.statistics(new UnitId(9))).isEqualTo(UnitStatistics.NONE);
+            assertThat(statistics.unit(new UnitId(9)).count(DiagnosticEvent.Type.TIMEOUT)).isZero();
+        }
+    }
+
+    private static SerialLink master(PipeChannel channel, SerialMode mode, Duration before, boolean echo,
+            Events events) {
+        return new SerialLink(channel, mode, SerialSettings.DEFAULT, RtuDecoder.Direction.RESPONSE,
+                Duration.ofMillis(30), Duration.ofMillis(60), before, echo, events);
+    }
+
+    /** What the line brought tells a wiring fault from a device that is off. */
+    @Test
+    void theLinkTellsWhatTheLineBrought() throws IOException {
+        for (SerialMode mode : SerialMode.values()) {
+            PipeChannel[] line = PipeChannel.pair();
+            try (Events events = new Events(null)) {
+                SerialLink link = master(line[0], mode, Duration.ZERO, false, events);
+                link.awaiting(SLAVE);
+                link.flush();
+                assertThat(pollFor(link, Duration.ofMillis(20))).isEmpty();
+                assertThat(link.received()).isEmpty();
+
+                byte[] frame = mode == SerialMode.RTU ? RtuFramer.encode(SLAVE, hex("03020001"))
+                        : AsciiFramer.encode(SLAVE, hex("03020001"));
+                byte[] damaged = frame.clone();
+                // The last character of the check.
+                damaged[frame.length - (mode == SerialMode.RTU ? 1 : 3)] ^= 1;
+                line[1].write(damaged);
+                assertThat(pollFor(link, Duration.ofMillis(120))).isEmpty();
+                assertThat(link.received()).containsExactly(Received.WRONG_CHECK);
+                assertThat(events.statistics(SLAVE).count(DiagnosticEvent.Type.MALFORMED_FRAME)).isPositive();
+
+                link.flush();
+                assertThat(link.received()).isEmpty();
+                line[1].write(java.util.Arrays.copyOf(frame, 4));
+                assertThat(pollFor(link, Duration.ofMillis(120))).isEmpty();
+                assertThat(link.received()).containsExactly(Received.INVALID_BYTES);
+
+                link.flush();
+                // 0xFF is no slave address and no ASCII start.
+                line[1].write(hex("ffffff"));
+                assertThat(pollFor(link, Duration.ofMillis(60))).isEmpty();
+                assertThat(link.received()).containsExactly(Received.INVALID_BYTES);
+
+                link.flush();
+                line[1].write(frame);
+                assertThat(pollFor(link, Duration.ofMillis(60))).hasSize(1);
+                assertThat(link.received()).isEmpty();
+            }
+        }
+    }
+
+    @Test
+    void theSilenceBeforeAFrameCanBeLonger() throws IOException {
+        for (SerialMode mode : SerialMode.values()) {
+            PipeChannel[] line = PipeChannel.pair();
+            try (Events events = new Events(null)) {
+                SerialLink link = master(line[0], mode, Duration.ofMillis(80), false, events);
+                link.send(SLAVE, PDU);
+                long first = System.nanoTime();
+                link.send(new UnitId(2), PDU);
+                assertThat(System.nanoTime() - first).isGreaterThanOrEqualTo(Duration.ofMillis(79).toNanos());
+            }
+        }
+    }
+
+    @Test
+    @Tag("security")
+    void theLocalEchoIsNotAFrame() throws IOException {
+        byte[] write = hex("0600010003");
+        for (SerialMode mode : SerialMode.values()) {
+            byte[] frame = mode == SerialMode.RTU ? RtuFramer.encode(SLAVE, write) : AsciiFramer.encode(SLAVE, write);
+            PipeChannel[] line = PipeChannel.pair();
+            try (Events events = new Events(null)) {
+                SerialLink link = master(line[0], mode, Duration.ZERO, true, events);
+                // The echo alone, in two parts.
+                link.flush();
+                link.send(SLAVE, write);
+                line[1].write(java.util.Arrays.copyOf(frame, 3));
+                line[1].write(java.util.Arrays.copyOfRange(frame, 3, frame.length));
+                assertThat(pollFor(link, Duration.ofMillis(100))).isEmpty();
+                assertThat(link.received()).isEmpty();
+                // The echo and the confirmation, in one part.
+                link.flush();
+                link.send(SLAVE, write);
+                byte[] both = java.util.Arrays.copyOf(frame, 2 * frame.length);
+                System.arraycopy(frame, 0, both, frame.length, frame.length);
+                line[1].write(both);
+                assertThat(pollFor(link, Duration.ofMillis(100))).hasSize(1);
+                // No echo, but the start of the answer looks like one.
+                link.flush();
+                link.send(SLAVE, hex("0300000001"));
+                line[1].write(mode == SerialMode.RTU ? RtuFramer.encode(SLAVE, hex("03020001"))
+                        : AsciiFramer.encode(SLAVE, hex("03020001")));
+                assertThat(pollFor(link, Duration.ofMillis(100))).hasSize(1);
+                // An echo that is cut is noise.
+                link.flush();
+                link.send(SLAVE, write);
+                line[1].write(java.util.Arrays.copyOf(frame, 3));
+                assertThat(pollFor(link, Duration.ofMillis(150))).isEmpty();
+                assertThat(link.received()).containsExactly(Received.INVALID_BYTES);
+            }
         }
     }
 }

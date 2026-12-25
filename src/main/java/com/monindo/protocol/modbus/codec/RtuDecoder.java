@@ -42,6 +42,7 @@ public final class RtuDecoder {
     /** The number of buffered bytes that belong to a frame whose CRC failed. */
     private int distrusted;
     private long checksumErrors;
+    private long wrongChecks;
     private long discardedBytes;
 
     /**
@@ -92,6 +93,10 @@ public final class RtuDecoder {
         if (size > 0) {
             if (!errorCounted) {
                 checksumErrors++;
+                int expected = size < Limits.RTU_ADU_MIN ? NEED_MORE : expectedLength(0, size);
+                if (expected == size || expected == UNKNOWN) {
+                    wrongChecks++;
+                }
             }
             discardedBytes += size;
         }
@@ -124,6 +129,15 @@ public final class RtuDecoder {
     }
 
     /**
+     * Counts the complete frames whose CRC is wrong. It is a part of {@link #checksumErrors()}.
+     *
+     * @return the count
+     */
+    public long wrongChecks() {
+        return wrongChecks;
+    }
+
+    /**
      * Counts the bytes that belong to no frame.
      *
      * @return the count
@@ -152,6 +166,7 @@ public final class RtuDecoder {
             } else {
                 if (!errorCounted) {
                     checksumErrors++;
+                    wrongChecks++;
                     errorCounted = true;
                     distrusted = expected;
                 }

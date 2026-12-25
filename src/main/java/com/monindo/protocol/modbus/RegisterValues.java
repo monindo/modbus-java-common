@@ -39,8 +39,10 @@ import java.util.Objects;
  *         <td>{@link Builder#putInt32 putInt32}</td></tr>
  *     <tr><th scope="row">unsigned 32-bit</th><td>2</td><td>{@link #getUint32 getUint32}</td>
  *         <td>{@link Builder#putUint32 putUint32}</td></tr>
- *     <tr><th scope="row">64-bit</th><td>4</td><td>{@link #getInt64 getInt64}</td>
+ *     <tr><th scope="row">signed 64-bit</th><td>4</td><td>{@link #getInt64 getInt64}</td>
  *         <td>{@link Builder#putInt64 putInt64}</td></tr>
+ *     <tr><th scope="row">unsigned 64-bit</th><td>4</td><td>{@link #getUint64 getUint64}</td>
+ *         <td>{@link Builder#putUint64 putUint64}</td></tr>
  *     <tr><th scope="row">IEEE 754 float</th><td>2</td><td>{@link #getFloat getFloat}</td>
  *         <td>{@link Builder#putFloat putFloat}</td></tr>
  *     <tr><th scope="row">IEEE 754 double</th><td>4</td><td>{@link #getDouble getDouble}</td>
@@ -59,7 +61,8 @@ public final class RegisterValues {
     private static final int MAX_BUILDER_REGISTERS = 0x10000;
     private static final int MIN_DECIMALS = -10;
     private static final int MAX_DECIMALS = 10;
-    private static final int MAX_LONG_DIGITS = 19;
+    /** The digits of the largest unsigned 64-bit value. */
+    private static final int MAX_INTEGER_DIGITS = 20;
 
     private final int[] values;
 
@@ -160,8 +163,7 @@ public final class RegisterValues {
     }
 
     /**
-     * Reads a 64-bit value from four registers. For an unsigned value, use the unsigned methods of {@link Long}, for
-     * example {@link Long#toUnsignedString(long)}.
+     * Reads a signed 64-bit value from four registers.
      *
      * @param index the first register
      * @param order the order of the device
@@ -170,6 +172,18 @@ public final class RegisterValues {
      */
     public long getInt64(int index, WordOrder order) {
         return bits(index, 4, order);
+    }
+
+    /**
+     * Reads an unsigned 64-bit value from four registers.
+     *
+     * @param index the first register
+     * @param order the order of the device
+     * @return 0 to 18446744073709551615
+     * @throws IndexOutOfBoundsException if a register is not in this sequence
+     */
+    public BigInteger getUint64(int index, WordOrder order) {
+        return IntegerType.UINT64.value(bits(index, 4, order));
     }
 
     /**
@@ -211,9 +225,7 @@ public final class RegisterValues {
     public BigDecimal getDecimal(int index, IntegerType type, WordOrder order, int decimals) {
         Objects.requireNonNull(type, "type");
         requireDecimals(decimals);
-        int shift = Long.SIZE - Short.SIZE * type.registers();
-        long raw = bits(index, type.registers(), order);
-        return BigDecimal.valueOf(type.min() < 0 ? raw << shift >> shift : raw, decimals);
+        return new BigDecimal(type.value(bits(index, type.registers(), order)), decimals);
     }
 
     /**
@@ -251,6 +263,20 @@ public final class RegisterValues {
      */
     public int[] toArray() {
         return values.clone();
+    }
+
+    /**
+     * Gives the bytes as they are on the line: two bytes for each register, the high byte first. No word order
+     * applies.
+     *
+     * @return a new array of {@code 2 * size()} bytes
+     */
+    public byte[] toByteArray() {
+        ByteBuffer bytes = ByteBuffer.allocate(2 * values.length);
+        for (int value : values) {
+            bytes.putShort((short) value);
+        }
+        return bytes.array();
     }
 
     @Override
@@ -375,8 +401,7 @@ public final class RegisterValues {
         }
 
         /**
-         * Adds a 64-bit value in four registers. An unsigned value above {@link Long#MAX_VALUE} has the same bits as
-         * a negative {@code long}, for example from {@link Long#parseUnsignedLong(String)}.
+         * Adds a signed 64-bit value in four registers.
          *
          * @param value the value
          * @param order the order of the device
@@ -385,6 +410,19 @@ public final class RegisterValues {
          */
         public Builder putInt64(long value, WordOrder order) {
             return putBits(value, 4, order);
+        }
+
+        /**
+         * Adds an unsigned 64-bit value in four registers.
+         *
+         * @param value 0 to 18446744073709551615
+         * @param order the order of the device
+         * @return this builder
+         * @throws IllegalArgumentException if the value is out of range
+         * @throws IllegalStateException    if the builder would hold more than 65536 registers
+         */
+        public Builder putUint64(BigInteger value, WordOrder order) {
+            return putInteger(Objects.requireNonNull(value, "value"), IntegerType.UINT64, order);
         }
 
         /**
@@ -432,7 +470,7 @@ public final class RegisterValues {
                 return putInteger(0, type, order);
             }
             // Check the size before any arithmetic: a value such as 1E1000000 is small but has a million digits.
-            if ((long) value.precision() - value.scale() + decimals > MAX_LONG_DIGITS) {
+            if ((long) value.precision() - value.scale() + decimals > MAX_INTEGER_DIGITS) {
                 throw new IllegalArgumentException("value out of range for " + type + ": " + value);
             }
             if ((long) value.scale() - decimals >= value.precision()) {
@@ -444,10 +482,7 @@ public final class RegisterValues {
             } catch (ArithmeticException e) {
                 throw notExact(value, decimals, e);
             }
-            if (raw.bitLength() >= Long.SIZE) {
-                throw new IllegalArgumentException("value out of range for " + type + ": " + value);
-            }
-            return putInteger(raw.longValue(), type, order);
+            return putInteger(raw, type, order);
         }
 
         /**
@@ -506,10 +541,14 @@ public final class RegisterValues {
         }
 
         private Builder putInteger(long value, IntegerType type, WordOrder order) {
-            if (value < type.min() || value > type.max()) {
+            return putInteger(BigInteger.valueOf(value), type, order);
+        }
+
+        private Builder putInteger(BigInteger value, IntegerType type, WordOrder order) {
+            if (!type.holds(value)) {
                 throw new IllegalArgumentException("value out of range for " + type + ": " + value);
             }
-            return putBits(value, type.registers(), order);
+            return putBits(value.longValue(), type.registers(), order);
         }
 
         private Builder putBits(long bits, int count, WordOrder order) {

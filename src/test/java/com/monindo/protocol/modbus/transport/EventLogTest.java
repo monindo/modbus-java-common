@@ -15,8 +15,8 @@ class EventLogTest {
     @Test
     void aRefusalAndAnAcceptanceNameTheFlag() {
         try (LogCapture log = new LogCapture(); Events events = new Events(null)) {
-            events.rejected(DiagnosticEvent.Type.UNEXPECTED_REPLY, "10.0.0.1:502", "odd reply", Flag.SOME_FAULT);
-            events.tolerated("10.0.0.1:502", "odd reply", Flag.SOME_FAULT);
+            events.rejected(DiagnosticEvent.Type.UNEXPECTED_REPLY, null, "10.0.0.1:502", "odd reply", Flag.SOME_FAULT);
+            events.tolerated(null, "10.0.0.1:502", "odd reply", Flag.SOME_FAULT);
             assertThat(log.lines()).containsExactly(
                     "WARNING modbus UNEXPECTED_REPLY 10.0.0.1:502: odd reply "
                             + "[refused by strict mode. To accept it, add .tolerate(Flag.SOME_FAULT) to the builder]",

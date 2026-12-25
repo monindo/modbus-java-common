@@ -50,7 +50,7 @@ public sealed interface PointValue {
     }
 
     /**
-     * A coil or a discrete input.
+     * The value of a {@link ValueType#BOOL}.
      *
      * @param value the bit
      */

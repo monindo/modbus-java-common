@@ -237,7 +237,7 @@ class AnomalyReportsTest {
     void eventsAddTheReportIdAndTheHintWhenReportsAreOn() throws Exception {
         try (Events events = new Events(null); AnomalyLog log = AnomalyLog.capture()) {
             List<String> asked = new ArrayList<>();
-            String off = events.anomaly(DiagnosticEvent.Type.UNEXPECTED_REPLY, "peer", "odd", null, () -> {
+            String off = events.anomaly(DiagnosticEvent.Type.UNEXPECTED_REPLY, null, "peer", "odd", null, () -> {
                 asked.add("evidence");
                 return clientDecode("03 05");
             });
@@ -248,7 +248,7 @@ class AnomalyReportsTest {
             events.anomalyReports("client", Set.of(Tolerance.PROTOCOL_ID), AnomalyReportsTest.class);
             assertThat(events.anomalyReportsOn()).isTrue();
             events.anomalyIdentities(unit -> new AnomalyReports.PeerIdentity("ACME", null, null));
-            String on = events.anomaly(DiagnosticEvent.Type.UNEXPECTED_REPLY, "peer", "odd", Tolerance.PROTOCOL_ID,
+            String on = events.anomaly(DiagnosticEvent.Type.UNEXPECTED_REPLY, null, "peer", "odd", Tolerance.PROTOCOL_ID,
                     () -> clientDecode("03 05"));
             assertThat(on).matches("odd \\(report [0-9a-f]{8}\\)");
             assertThat(log.report(0).event().kind()).isEqualTo("UNEXPECTED_REPLY");
@@ -268,15 +268,15 @@ class AnomalyReportsTest {
             events.anomalyReports("server", Set.of(), AnomalyReportsTest.class);
             AnomalyReports.Evidence evidence = new AnomalyReports.Evidence(AnomalyReports.Stage.PDU, "tcp", null, 17,
                     null, List.of(), List.of(frame));
-            assertThat(events.decoding(() -> "fine", "peer", e -> evidence)).isEqualTo("fine");
+            assertThat(events.decoding(() -> "fine", null, "peer", e -> evidence)).isEqualTo("fine");
             DecodeException refused = DecodeException.of(DecodeException.Reason.TRUNCATED, "short", adu);
             assertThatThrownBy(() -> events.decoding(() -> {
                 throw refused;
-            }, "peer", e -> evidence)).isSameAs(refused);
+            }, null, "peer", e -> evidence)).isSameAs(refused);
             IllegalStateException bug = new IllegalStateException("bug");
             assertThatThrownBy(() -> events.decoding(() -> {
                 throw bug;
-            }, "peer", e -> new AnomalyReports.Evidence(AnomalyReports.Stage.PDU, "tcp", null, 17, null,
+            }, null, "peer", e -> new AnomalyReports.Evidence(AnomalyReports.Stage.PDU, "tcp", null, 17, null,
                     AnomalyReports.libraryFrames(e), List.of(frame)))).isInstanceOf(IllegalStateException.class)
                     .hasCause(bug);
             AnomalyReport report = log.report(0);

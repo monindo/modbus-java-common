@@ -1,5 +1,7 @@
 package com.monindo.protocol.modbus;
 
+import java.math.BigInteger;
+
 /**
  * The integer that a device stores in its registers for a value with decimals.
  *
@@ -9,24 +11,24 @@ package com.monindo.protocol.modbus;
  */
 public enum IntegerType {
     /** Signed, one register: -32768 to 32767. */
-    INT16(1, Short.MIN_VALUE, Short.MAX_VALUE),
+    INT16(1, true),
     /** Unsigned, one register: 0 to 65535. */
-    UINT16(1, 0, 0xFFFF),
+    UINT16(1, false),
     /** Signed, two registers: -2147483648 to 2147483647. */
-    INT32(2, Integer.MIN_VALUE, Integer.MAX_VALUE),
+    INT32(2, true),
     /** Unsigned, two registers: 0 to 4294967295. */
-    UINT32(2, 0, 0xFFFF_FFFFL),
+    UINT32(2, false),
     /** Signed, four registers: the range of a {@code long}. */
-    INT64(4, Long.MIN_VALUE, Long.MAX_VALUE);
+    INT64(4, true),
+    /** Unsigned, four registers: 0 to 18446744073709551615. */
+    UINT64(4, false);
 
     private final int registers;
-    private final long min;
-    private final long max;
+    private final boolean signed;
 
-    IntegerType(int registers, long min, long max) {
+    IntegerType(int registers, boolean signed) {
         this.registers = registers;
-        this.min = min;
-        this.max = max;
+        this.signed = signed;
     }
 
     /**
@@ -38,11 +40,19 @@ public enum IntegerType {
         return registers;
     }
 
-    long min() {
-        return min;
+    /** Tells if the integer can hold the value. */
+    boolean holds(BigInteger value) {
+        int bits = Short.SIZE * registers;
+        return signed ? value.bitLength() < bits : value.signum() >= 0 && value.bitLength() <= bits;
     }
 
-    long max() {
-        return max;
+    /** The value of the lowest bits of {@code raw}, as this type reads them. */
+    BigInteger value(long raw) {
+        int unused = Long.SIZE - Short.SIZE * registers;
+        if (signed) {
+            return BigInteger.valueOf(raw << unused >> unused);
+        }
+        BigInteger low = BigInteger.valueOf(raw & Long.MAX_VALUE);
+        return raw < 0 ? low.setBit(Long.SIZE - 1) : low;
     }
 }

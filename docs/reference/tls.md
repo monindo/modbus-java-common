@@ -32,7 +32,20 @@ A certificate with a malformed extension is refused.
 
 ## Limits of the platform
 
-- The library does not check certificate revocation. Configure the Java runtime if you need it.
+- The library does not check certificate revocation. See the next section.
 - The Java runtime disables suites without encryption. The library does not offer them.
-- The Maximum Fragment Length extension needs the system property `jsse.enableMFLNExtension`.
+- A server grants a client that requests a Maximum Fragment Length. The client of the library does not request it.
 - A connection that is open stays open after its certificate expires.
+
+## Revocation in the Java runtime
+
+Set these system properties when the Java runtime starts. They apply to the whole runtime.
+
+| Property | Value |
+|---|---|
+| `com.sun.net.ssl.checkRevocation` | `true` |
+| `com.sun.security.enableCRLDP` | `true` |
+
+Each certificate must name the address of its revocation list (CRL distribution point). The runtime reads the list
+from that address, for server and client certificates. It refuses a revoked certificate. It also refuses the
+certificate when it cannot read the list.

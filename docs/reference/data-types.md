@@ -6,6 +6,10 @@ does not say how. Each device has its own layout: read the manual of the device.
 `RegisterValues` reads these values with typed getters. `RegisterValues.Builder` writes them. The index of a getter
 is a position in the `RegisterValues`, not a Modbus address.
 
+**A 16-bit value also has an order.** `ABCD` and `CDAB` give the register as it is. `BADC` and `DCBA` swap its two
+bytes. When a device stores its 32-bit values with swapped bytes, its 16-bit values are often not swapped: read the
+manual.
+
 ## Word order
 
 `WordOrder` tells where the bytes of a value are. The letters A to D name the bytes of a 32-bit value. A is the most
@@ -27,8 +31,7 @@ Some manuals use other names:
 | byte swap | `BADC` |
 | little-endian | `DCBA` |
 
-For a 16-bit value and for text, only the byte part of the order applies. The registers of a text stay in address
-order.
+The registers of a text stay in address order.
 
 ## Getters
 
@@ -40,6 +43,7 @@ order.
 | `getInt32(index, order)` | 2 | `int` |
 | `getUint32(index, order)` | 2 | `long`, 0 to 4294967295 |
 | `getInt64(index, order)` | 4 | `long` |
+| `getUint64(index, order)` | 4 | `BigInteger`, 0 to 18446744073709551615 |
 | `getFloat(index, order)` | 2 | `float`, IEEE 754 single precision |
 | `getDouble(index, order)` | 4 | `double`, IEEE 754 double precision |
 | `getDecimal(index, type, order, decimals)` | 1, 2 or 4 | `BigDecimal`, exact |
@@ -47,8 +51,7 @@ order.
 
 A getter that needs a register after the end gives `IndexOutOfBoundsException`.
 
-There is no unsigned 64-bit getter. Read the value with `getInt64` and use the unsigned methods of `Long`, for
-example `Long.toUnsignedString`.
+`toArray()` gives the registers. `toByteArray()` gives their bytes as they were on the line, two for each register.
 
 ## Builder
 
@@ -63,6 +66,7 @@ example `Long.toUnsignedString`.
 | `putInt32(value, order)` | 2 | any `int` |
 | `putUint32(value, order)` | 2 | 0 to 4294967295 |
 | `putInt64(value, order)` | 4 | any `long` |
+| `putUint64(value, order)` | 4 | a `BigInteger` from 0 to 18446744073709551615 |
 | `putFloat(value, order)` | 2 | any `float` |
 | `putDouble(value, order)` | 4 | any `double` |
 | `putDecimal(value, type, order, decimals)` | 1, 2 or 4 | see [Values with decimals](#values-with-decimals) |
@@ -97,6 +101,7 @@ Use its opposite as `decimals`: 2.
 | `INT32` | 2 | -2147483648 to 2147483647 |
 | `UINT32` | 2 | 0 to 4294967295 |
 | `INT64` | 4 | -9223372036854775808 to 9223372036854775807 |
+| `UINT64` | 4 | 0 to 18446744073709551615 |
 
 `putDecimal` does not round. With 1 decimal, 21.5 gives 215, but 21.55 gives `IllegalArgumentException`. Round the
 value first with `BigDecimal.setScale` if you must. A value outside the range of the type also gives

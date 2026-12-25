@@ -120,4 +120,24 @@ class PointMapTest {
         }
         assertThat(problems).allMatch(p -> p.startsWith("line ") || p.startsWith("more "));
     }
+
+    @Test
+    void theBitColumnIsWrittenOnlyWhenAPointUsesIt() throws IOException {
+        String old = "name,unit,address,type,length,order,scale,offset,measure\r\na,,hr:1,uint16,1,abcd,1,0,\r\n";
+        PointMap without = PointMap.readCsv(new StringReader(old)).requireValid();
+        StringBuilder out = new StringBuilder();
+        without.toCsv(out);
+        assertThat(out).hasToString(old);
+
+        PointMap map = PointMap.readCsv(new StringReader("name,address,type,bit\nrun,hr:7,bool,3\nany,hr:8,bool,\n"
+                + "alarm,hr:7,,4\nn,hr:9,uint64,\n")).requireValid();
+        assertThat(map.find("run").orElseThrow().bit()).hasValue(3);
+        assertThat(map.find("any").orElseThrow().bit()).isEmpty();
+        assertThat(map.find("alarm").orElseThrow().type()).isEqualTo(ValueType.BOOL);
+        StringBuilder again = new StringBuilder();
+        map.toCsv(again);
+        assertThat(again.toString()).startsWith("name,unit,address,type,length,order,scale,offset,measure,bit\r\n");
+        assertThat(PointMap.readCsv(new StringReader(again.toString())).requireValid()).isEqualTo(map);
+        assertThat(PointMap.readCsv(new StringReader("name,address,bit\na,hr:1,16\n")).problems()).hasSize(1);
+    }
 }
