@@ -29,6 +29,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -237,6 +238,34 @@ class TransportTest {
             line[1].write(RtuFramer.encode(SLAVE, PDU));
             assertThat(pollFor(link, Duration.ofMillis(100))).hasSize(1);
         }
+    }
+
+    @Test
+    @Tag("security")
+    @Requirement({"REQ-SER-005", "SEC-SER-001"})
+    void theLinkOfASlaveLetsTheResponsesOfOtherSlavesPass() throws IOException {
+        PipeChannel[] line = PipeChannel.pair();
+        try (Events events = new Events(null)) {
+            SerialLink link = new SerialLink(line[0], SerialMode.RTU, SerialSettings.DEFAULT, Set.of(SLAVE),
+                    Duration.ofMillis(30), Duration.ofMillis(60), events);
+            // The response of slave 9 holds a write to this slave.
+            UnitId other = new UnitId(9);
+            byte[] hidden = RtuFramer.encode(SLAVE, hex("0600010003"));
+            byte[] response = new byte[2 + hidden.length];
+            response[0] = 3;
+            response[1] = (byte) hidden.length;
+            System.arraycopy(hidden, 0, response, 2, hidden.length);
+            line[1].write(RtuFramer.encode(other, hex("0300000004")));
+            line[1].write(RtuFramer.encode(other, response));
+            line[1].write(RtuFramer.encode(SLAVE, PDU));
+            assertThat(pollFor(link, Duration.ofMillis(150))).containsExactly(
+                    new SerialFrame(other, DataBytes.of(hex("0300000004"))), new SerialFrame(SLAVE, DataBytes.of(PDU)));
+            assertThat(link.passedResponses()).isOne();
+            assertThat(link.checksumErrors()).isZero();
+            assertThat(events.statistics().serialChecksumErrors()).isZero();
+        }
+        assertThatIllegalArgumentException().isThrownBy(() -> new SerialLink(line[0], SerialMode.RTU,
+                SerialSettings.DEFAULT, Set.of(UnitId.BROADCAST), Duration.ofMillis(30), Duration.ofMillis(60), null));
     }
 
     @Test

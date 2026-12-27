@@ -13,7 +13,9 @@ import com.monindo.protocol.modbus.kb.Requirement;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
@@ -21,7 +23,10 @@ import org.junit.jupiter.api.Test;
 class FramingTest {
 
     private static final UnitId SLAVE = new UnitId(1);
+    private static final UnitId OTHER = new UnitId(2);
     private static final byte[] REQUEST_PDU = hex("03006b0003");
+    /** A write to {@link #SLAVE}, which must never come out of the data of another frame. */
+    private static final byte[] HIDDEN_PDU = hex("0600010003");
 
     private static byte[] join(byte[]... parts) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -190,6 +195,283 @@ class FramingTest {
         decoder = new RtuDecoder(RtuDecoder.Direction.REQUEST);
         assertThat(feed(decoder, java.util.Arrays.copyOf(outer, 7 + hidden.length), 1)).isEmpty();
         assertThat(decoder.endOfFrame()).isEmpty();
+    }
+
+    private static RtuDecoder slave() {
+        return RtuDecoder.ofSlave(Set.of(SLAVE));
+    }
+
+    private static SerialFrame toOther(String pdu) {
+        return new SerialFrame(OTHER, DataBytes.of(hex(pdu)));
+    }
+
+    @Test
+    @Tag("security")
+    @Requirement({"SEC-SER-001", "REQ-SER-005"})
+    void theResponseOfAnotherSlaveIsOneFrameAndNotARequest() {
+        byte[] hidden = RtuFramer.encode(SLAVE, HIDDEN_PDU);
+        byte[] request = RtuFramer.encode(OTHER, hex("0300000004"));
+        byte[] response = RtuFramer.encode(OTHER, join(hex("0308"), hidden));
+        for (int piece : new int[] {1, 5, 64}) {
+            RtuDecoder decoder = slave();
+            assertThat(feed(decoder, join(request, response), piece)).containsExactly(toOther("0300000004"));
+            assertThat(decoder.passedResponses()).isEqualTo(1);
+            assertThat(decoder.checksumErrors()).isZero();
+            assertThat(decoder.discardedBytes()).isZero();
+            assertThat(feed(decoder, RtuFramer.encode(SLAVE, REQUEST_PDU), piece)).containsExactly(frame(REQUEST_PDU));
+        }
+
+        // The request was lost: the frame is not a valid request, and it is a valid response.
+        RtuDecoder decoder = slave();
+        assertThat(feed(decoder, join(response, RtuFramer.encode(SLAVE, REQUEST_PDU)), 1))
+                .containsExactly(frame(REQUEST_PDU));
+        assertThat(decoder.passedResponses()).isEqualTo(1);
+        assertThat(decoder.checksumErrors()).isZero();
+
+        // A response with a wrong CRC: nothing inside it is taken.
+        byte[] damaged = response.clone();
+        damaged[damaged.length - 1] ^= 1;
+        for (int piece : new int[] {1, damaged.length}) {
+            decoder = slave();
+            assertThat(feed(decoder, join(request, damaged), piece)).containsExactly(toOther("0300000004"));
+            assertThat(decoder.endOfFrame()).isEmpty();
+            assertThat(decoder.checksumErrors()).isEqualTo(1);
+            assertThat(decoder.passedResponses()).isZero();
+        }
+    }
+
+    @Test
+    @Tag("security")
+    @Requirement("SEC-SER-001")
+    void aResponseThatStartsLikeARequestIsStillOneFrame() {
+        // The data of the response makes its first 8 bytes a request with a good CRC. A write to this slave follows.
+        byte[] start = hex("02030e000000");
+        int crc = Crc16.compute(start, 0, start.length);
+        byte[] data = join(hex("000000"), new byte[] {(byte) crc, (byte) (crc >>> 8)},
+                RtuFramer.encode(SLAVE, HIDDEN_PDU), hex("00"));
+        byte[] request = RtuFramer.encode(OTHER, hex("0300000007"));
+        byte[] response = RtuFramer.encode(OTHER, join(hex("030e"), data));
+        assertThat(RtuFramer.crcMatches(response, 0, 8)).isTrue();
+
+        for (int piece : new int[] {1, 7, 64}) {
+            RtuDecoder decoder = slave();
+            assertThat(feed(decoder, join(request, response), piece)).containsExactly(toOther("0300000007"));
+            assertThat(decoder.passedResponses()).isEqualTo(1);
+            assertThat(decoder.checksumErrors()).isZero();
+        }
+
+        // With a wrong CRC, the frame fails as a response, and its start is not taken as a request.
+        byte[] damaged = response.clone();
+        damaged[damaged.length - 1] ^= 1;
+        RtuDecoder decoder = slave();
+        assertThat(feed(decoder, join(request, damaged), 1)).containsExactly(toOther("0300000007"));
+        assertThat(decoder.endOfFrame()).isEmpty();
+    }
+
+    @Test
+    @Requirement({"REQ-SER-005", "SEC-SER-001"})
+    void aSlaveFollowsTheDialogueOfTheOtherSlaves() {
+        byte[] request = RtuFramer.encode(OTHER, hex("0300000004"));
+        byte[] own = RtuFramer.encode(SLAVE, REQUEST_PDU);
+
+        // An exception response, then a request to this slave without a silence between them.
+        RtuDecoder decoder = slave();
+        assertThat(feed(decoder, join(request, RtuFramer.encode(OTHER, hex("8302")), own), 1))
+                .containsExactly(toOther("0300000004"), frame(REQUEST_PDU));
+        assertThat(decoder.checksumErrors()).isZero();
+        decoder = slave();
+        assertThat(feed(decoder, join(RtuFramer.encode(OTHER, hex("8302")), own), 1))
+                .containsExactly(frame(REQUEST_PDU));
+        assertThat(decoder.checksumErrors()).isZero();
+
+        // The other slave does not answer, and the master sends the request again.
+        decoder = slave();
+        byte[] response = RtuFramer.encode(OTHER, hex("03080001000200030004"));
+        assertThat(feed(decoder, join(request, request, response, own), 3))
+                .containsExactly(toOther("0300000004"), toOther("0300000004"), frame(REQUEST_PDU));
+        assertThat(decoder.passedResponses()).isEqualTo(1);
+        assertThat(decoder.checksumErrors()).isZero();
+
+        // The same with an address that looks like a long response: its byte count is not the one of the response.
+        byte[] high = RtuFramer.encode(OTHER, hex("0364000004"));
+        decoder = slave();
+        assertThat(feed(decoder, join(high, high, response, own), 1))
+                .containsExactly(toOther("0364000004"), toOther("0364000004"), frame(REQUEST_PDU));
+        assertThat(decoder.checksumErrors()).isZero();
+
+        // The address starts with the byte count of the response: the silence of the line ends the request.
+        byte[] alike = RtuFramer.encode(OTHER, hex("0308000004"));
+        decoder = slave();
+        assertThat(feed(decoder, join(alike, alike), 1)).containsExactly(toOther("0308000004"));
+        assertThat(decoder.endOfFrame()).containsExactly(toOther("0308000004"));
+        assertThat(decoder.checksumErrors()).isZero();
+        // Without a silence, this request is lost. The decoder then finds the response and the next request.
+        decoder = slave();
+        assertThat(feed(decoder, join(alike, alike, response, own, alike, response, own), 1)).containsExactly(
+                toOther("0308000004"), frame(REQUEST_PDU), toOther("0308000004"), frame(REQUEST_PDU));
+        assertThat(decoder.checksumErrors()).isEqualTo(1);
+        assertThat(decoder.passedResponses()).isEqualTo(2);
+
+        // A silence comes first: the bytes are lost, and the decoder expects no response.
+        decoder = slave();
+        assertThat(feed(decoder, join(alike, alike, Arrays.copyOf(response, 3)), 1))
+                .containsExactly(toOther("0308000004"));
+        assertThat(decoder.endOfFrame()).isEmpty();
+        assertThat(decoder.checksumErrors()).isEqualTo(1);
+        assertThat(feed(decoder, join(alike, response, own), 1))
+                .containsExactly(toOther("0308000004"), frame(REQUEST_PDU));
+        assertThat(decoder.passedResponses()).isEqualTo(1);
+
+        // Function 23: the response is shorter than the request. The second read address starts with the byte count
+        // of the response.
+        for (String pdu : List.of("170000000200100001021234", "170400000200100001021234")) {
+            byte[] readWrite = RtuFramer.encode(OTHER, hex(pdu));
+            byte[] readWritten = RtuFramer.encode(OTHER, hex("170400010002"));
+            decoder = slave();
+            assertThat(feed(decoder, join(readWrite, readWrite, readWritten, own, readWrite, readWritten), 1))
+                    .as(pdu).containsExactly(toOther(pdu), toOther(pdu), frame(REQUEST_PDU), toOther(pdu));
+            assertThat(decoder.endOfFrame()).isEmpty();
+            assertThat(decoder.passedResponses()).isEqualTo(2);
+            assertThat(decoder.checksumErrors()).isZero();
+        }
+
+        // The confirmation of a write is equal to its request: the second frame is the response.
+        byte[] write = RtuFramer.encode(OTHER, HIDDEN_PDU);
+        decoder = slave();
+        assertThat(feed(decoder, join(write, write, write), 1))
+                .containsExactly(toOther("0600010003"), toOther("0600010003"));
+        assertThat(decoder.passedResponses()).isEqualTo(1);
+
+        // Nobody answers a broadcast.
+        byte[] broadcast = RtuFramer.encode(UnitId.BROADCAST, HIDDEN_PDU);
+        decoder = slave();
+        assertThat(feed(decoder, join(broadcast, broadcast), 1)).hasSize(2);
+        assertThat(decoder.passedResponses()).isZero();
+    }
+
+    @Test
+    @Requirement({"REQ-SER-005", "SEC-SER-001"})
+    void theDialogueOfEachFunctionWithAnotherSlavePasses() {
+        byte[] own = RtuFramer.encode(SLAVE, REQUEST_PDU);
+        // Each request and its response.
+        List<String[]> dialogues = List.of(
+                new String[] {"0100000009", "01028001"},
+                new String[] {"0200000008", "020155"},
+                new String[] {"0400000001", "04021234"},
+                new String[] {"050001ff00", "050001ff00"},
+                new String[] {"07", "0755"},
+                new String[] {"08000b0000", "08000b0005"},
+                new String[] {"0b", "0b00000005"},
+                new String[] {"0c", "0c080000000500032000"},
+                new String[] {"0f0000000a02ff03", "0f0000000a"},
+                new String[] {"100001000204000a000b", "1000010002"},
+                new String[] {"11", "110201ff"},
+                new String[] {"1407060004000100" + "02", "14060506000a000b"},
+                new String[] {"150906000400010001000a", "150906000400010001000a"},
+                new String[] {"16000100ff0000", "16000100ff0000"},
+                new String[] {"170000000200100001021234", "170400010002"},
+                new String[] {"180001", "1800060002000a000b"},
+                new String[] {"2b0e0100", "2b0e01010000010003414243"});
+        for (String[] dialogue : dialogues) {
+            byte[] request = RtuFramer.encode(OTHER, hex(dialogue[0]));
+            byte[] response = RtuFramer.encode(OTHER, hex(dialogue[1]));
+            for (int piece : new int[] {1, 6, 64}) {
+                RtuDecoder decoder = slave();
+                assertThat(feed(decoder, join(request, response, own), piece)).as(dialogue[0])
+                        .containsExactly(toOther(dialogue[0]), frame(REQUEST_PDU));
+                assertThat(decoder.passedResponses()).as(dialogue[0]).isEqualTo(1);
+                assertThat(decoder.checksumErrors()).as(dialogue[0]).isZero();
+                assertThat(decoder.discardedBytes()).as(dialogue[0]).isZero();
+            }
+            // The other slave does not answer the first time. This slave gets no frame but its request. When the
+            // content does not tell the second request from a response, the request can be lost until the silence.
+            RtuDecoder decoder = slave();
+            assertThat(feed(decoder, join(request, request, response, own), 1)).as(dialogue[0])
+                    .filteredOn(frame -> frame.address().equals(SLAVE)).isSubsetOf(frame(REQUEST_PDU));
+            assertThat(decoder.endOfFrame()).as(dialogue[0]).isEmpty();
+            assertThat(feed(decoder, own, 1)).as(dialogue[0]).containsExactly(frame(REQUEST_PDU));
+        }
+        // The same request again is a request, for the functions whose content tells it.
+        for (int i : new int[] {0, 1, 2, 8, 9, 14}) {
+            byte[] request = RtuFramer.encode(OTHER, hex(dialogues.get(i)[0]));
+            byte[] response = RtuFramer.encode(OTHER, hex(dialogues.get(i)[1]));
+            RtuDecoder decoder = slave();
+            assertThat(feed(decoder, join(request, request, response, own), 1)).as(dialogues.get(i)[0])
+                    .containsExactly(toOther(dialogues.get(i)[0]), toOther(dialogues.get(i)[0]), frame(REQUEST_PDU));
+            assertThat(decoder.passedResponses()).isEqualTo(1);
+            assertThat(decoder.checksumErrors()).isZero();
+        }
+    }
+
+    @Test
+    @Tag("security")
+    @Requirement("SEC-SER-001")
+    void aWriteThatComesAgainIsOneFrameAndNotAResponse() {
+        // A write of 5 registers to another slave. Its first 8 bytes are a confirmation with a good CRC, and its data
+        // holds a write to this slave.
+        byte[] start = null;
+        for (int address = 0; start == null; address++) {
+            byte[] candidate = {2, 16, (byte) (address >>> 8), (byte) address, 0, 5};
+            if ((Crc16.compute(candidate, 0, candidate.length) & 0xFF) == 10) {
+                start = candidate;
+            }
+        }
+        int crc = Crc16.compute(start, 0, start.length);
+        byte[] pdu = join(Arrays.copyOfRange(start, 1, start.length), new byte[] {10, (byte) (crc >>> 8)},
+                RtuFramer.encode(SLAVE, HIDDEN_PDU), hex("00"));
+        byte[] request = RtuFramer.encode(OTHER, pdu);
+        assertThat(RtuFramer.crcMatches(request, 0, 8)).isTrue();
+        SerialFrame write = new SerialFrame(OTHER, DataBytes.of(pdu));
+        byte[] own = RtuFramer.encode(SLAVE, REQUEST_PDU);
+
+        // The other slave does not answer, and the master sends the write again.
+        for (int piece : new int[] {1, 7, 64}) {
+            RtuDecoder decoder = slave();
+            assertThat(feed(decoder, join(request, request, own), piece))
+                    .containsExactly(write, write, frame(REQUEST_PDU));
+            assertThat(decoder.passedResponses()).isZero();
+            assertThat(decoder.checksumErrors()).isZero();
+        }
+
+        // The second write is damaged: nothing inside it is taken.
+        byte[] damaged = request.clone();
+        damaged[damaged.length - 1] ^= 1;
+        RtuDecoder decoder = slave();
+        assertThat(feed(decoder, join(request, damaged), 1)).containsExactly(write);
+        assertThat(decoder.endOfFrame()).isEmpty();
+        assertThat(decoder.passedResponses()).isZero();
+
+        // The confirmation of this write is equal to the start of the write: the silence of the line ends it.
+        decoder = slave();
+        assertThat(feed(decoder, join(request, Arrays.copyOf(request, 8)), 1)).containsExactly(write);
+        assertThat(decoder.endOfFrame()).isEmpty();
+        assertThat(decoder.passedResponses()).isEqualTo(1);
+        assertThat(decoder.checksumErrors()).isZero();
+        assertThat(feed(decoder, own, 1)).containsExactly(frame(REQUEST_PDU));
+
+        // The confirmation of a usual write is one frame at once.
+        byte[] usual = RtuFramer.encode(OTHER, hex("100001000204000a000b"));
+        decoder = slave();
+        assertThat(feed(decoder, join(usual, RtuFramer.encode(OTHER, hex("1000010002")), own), 1))
+                .containsExactly(toOther("100001000204000a000b"), frame(REQUEST_PDU));
+        assertThat(decoder.passedResponses()).isEqualTo(1);
+        assertThat(decoder.checksumErrors()).isZero();
+    }
+
+    @Test
+    @Requirement("REQ-SER-002")
+    void aFrameForAnOwnAddressIsAlwaysARequest() {
+        // Requests that have the layout of their response too. This side sends the responses of its addresses.
+        for (String pdu : List.of("0600010003", "0303e80001", "0800040000", "0800010000", "16000100ff0000")) {
+            byte[] request = RtuFramer.encode(SLAVE, hex(pdu));
+            RtuDecoder decoder = slave();
+            assertThat(feed(decoder, join(request, request), 1)).as(pdu)
+                    .containsExactly(frame(hex(pdu)), frame(hex(pdu)));
+            assertThat(decoder.passedResponses()).isZero();
+            assertThat(decoder.checksumErrors()).isZero();
+        }
+        assertThatIllegalArgumentException().isThrownBy(() -> RtuDecoder.ofSlave(Set.of(UnitId.BROADCAST)));
+        assertThatIllegalArgumentException().isThrownBy(() -> RtuDecoder.ofSlave(Set.of(new UnitId(248))));
     }
 
     @Test

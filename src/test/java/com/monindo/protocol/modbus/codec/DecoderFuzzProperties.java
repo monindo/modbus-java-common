@@ -8,8 +8,11 @@ import com.monindo.protocol.modbus.FunctionCode;
 import com.monindo.protocol.modbus.RegisterValues;
 import com.monindo.protocol.modbus.UnitId;
 import com.monindo.protocol.modbus.kb.Requirement;
+import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
+import java.util.Set;
 import net.jqwik.api.Arbitraries;
 import net.jqwik.api.Arbitrary;
 import net.jqwik.api.Combinators;
@@ -115,8 +118,8 @@ class DecoderFuzzProperties {
         byte[] stream = new byte[before.length + after.length];
         System.arraycopy(before, 0, stream, 0, before.length);
         System.arraycopy(after, 0, stream, before.length, after.length);
-        for (RtuDecoder.Direction direction : RtuDecoder.Direction.values()) {
-            RtuDecoder rtu = new RtuDecoder(direction);
+        for (RtuDecoder rtu : List.of(new RtuDecoder(RtuDecoder.Direction.REQUEST),
+                new RtuDecoder(RtuDecoder.Direction.RESPONSE), RtuDecoder.ofSlave(Set.of(new UnitId(1))))) {
             AsciiDecoder ascii = new AsciiDecoder();
             for (int at = 0; at < stream.length; at += piece) {
                 int length = Math.min(piece, stream.length - at);
@@ -132,11 +135,114 @@ class DecoderFuzzProperties {
     @Property(seed = SEED, tries = 1000)
     @Requirement("SEC-SER-001")
     void rtuRecoversAfterNoiseAndSilence(@ForAll("noise") byte[] noise) {
-        RtuDecoder decoder = new RtuDecoder(RtuDecoder.Direction.REQUEST);
-        decoder.accept(noise, 0, noise.length);
-        decoder.endOfFrame();
         byte[] frame = RtuFramer.encode(new UnitId(1), Samples.hex("03006b0003"));
-        assertThat(decoder.accept(frame, 0, frame.length)).hasSize(1);
+        for (RtuDecoder decoder : List.of(new RtuDecoder(RtuDecoder.Direction.REQUEST),
+                RtuDecoder.ofSlave(Set.of(new UnitId(1))), RtuDecoder.ofSlave(Set.of(new UnitId(9))))) {
+            decoder.accept(noise, 0, noise.length);
+            decoder.endOfFrame();
+            assertThat(decoder.accept(frame, 0, frame.length)).hasSize(1);
+        }
+    }
+
+    /**
+     * A line with several slaves. The data of the other slaves holds writes to this slave, some slaves do not answer
+     * and get their request again, and the stream splits anywhere. This slave gets only the requests that the master
+     * sent to it, in their order, and all of them when a silence follows each frame.
+     */
+    @Property(seed = SEED, tries = 3000)
+    @Requirement({"SEC-SER-001", "REQ-SER-005"})
+    void aSlaveGetsOnlyTheRequestsOfTheMaster(@ForAll long seed) {
+        Random random = new Random(seed);
+        UnitId own = new UnitId(1);
+        RtuDecoder decoder = RtuDecoder.ofSlave(Set.of(own));
+        boolean silences = random.nextBoolean();
+        List<byte[]> line = new ArrayList<>();
+        List<SerialFrame> sent = new ArrayList<>();
+        for (int exchange = 0; exchange < 12; exchange++) {
+            if (random.nextInt(3) == 0) {
+                byte[] pdu = {3, (byte) random.nextInt(256), (byte) random.nextInt(256), 0,
+                    (byte) (1 + random.nextInt(9))};
+                sent.add(new SerialFrame(own, DataBytes.of(pdu)));
+                line.add(RtuFramer.encode(own, pdu));
+                continue;
+            }
+            UnitId other = new UnitId(2 + random.nextInt(3));
+            int quantity = 1 + random.nextInt(20);
+            byte[] address = {(byte) random.nextInt(256), (byte) random.nextInt(256)};
+            byte[] request;
+            byte[] response;
+            switch (random.nextInt(3)) {
+                case 0 -> {
+                    request = pdu(new byte[] {3}, address, new byte[] {0, (byte) quantity});
+                    response = pdu(new byte[] {3, (byte) (2 * quantity)}, data(random, own, 2 * quantity));
+                }
+                case 1 -> {
+                    request = pdu(new byte[] {16}, address, new byte[] {0, (byte) quantity, (byte) (2 * quantity)},
+                            data(random, own, 2 * quantity));
+                    response = pdu(new byte[] {16}, address, new byte[] {0, (byte) quantity});
+                }
+                default -> {
+                    int written = 1 + random.nextInt(20);
+                    request = pdu(new byte[] {23}, address, new byte[] {0, (byte) quantity, 0, 16, 0, (byte) written,
+                        (byte) (2 * written)}, data(random, own, 2 * written));
+                    response = pdu(new byte[] {23, (byte) (2 * quantity)}, data(random, own, 2 * quantity));
+                }
+            }
+            for (int again = random.nextInt(4) == 0 ? 2 : 1; again > 0; again--) {
+                line.add(RtuFramer.encode(other, request));
+            }
+            switch (random.nextInt(6)) {
+                case 0 -> { }
+                case 1 -> line.add(RtuFramer.encode(other, new byte[] {(byte) (request[0] | 0x80), 2}));
+                default -> line.add(RtuFramer.encode(other, response));
+            }
+        }
+
+        List<SerialFrame> given = new ArrayList<>();
+        for (byte[] frame : line) {
+            for (int at = 0; at < frame.length;) {
+                int piece = Math.min(frame.length - at, 1 + random.nextInt(20));
+                given.addAll(decoder.accept(frame, at, piece));
+                at += piece;
+            }
+            if (silences) {
+                given.addAll(decoder.endOfFrame());
+            }
+        }
+        given.addAll(decoder.endOfFrame());
+        List<SerialFrame> mine = given.stream().filter(frame -> frame.address().equals(own)).toList();
+        if (silences) {
+            assertThat(mine).isEqualTo(sent);
+            assertThat(decoder.checksumErrors()).isZero();
+        } else {
+            int next = 0;
+            for (SerialFrame frame : mine) {
+                while (next < sent.size() && !sent.get(next).equals(frame)) {
+                    next++;
+                }
+                assertThat(next).as("%s is not a request of the master", frame).isLessThan(sent.size());
+                next++;
+            }
+        }
+    }
+
+    private static byte[] pdu(byte[]... parts) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        for (byte[] part : parts) {
+            out.writeBytes(part);
+        }
+        return out.toByteArray();
+    }
+
+    /** Random data that can hold a write to a slave, as a frame with a good CRC. */
+    private static byte[] data(Random random, UnitId target, int length) {
+        byte[] data = new byte[length];
+        random.nextBytes(data);
+        byte[] hidden = RtuFramer.encode(target, Samples.hex("0600010003"));
+        if (length >= hidden.length && random.nextBoolean()) {
+            System.arraycopy(hidden, 0, data, random.nextInt(length - hidden.length + 1), hidden.length);
+        }
+        return data;
     }
 
     @Property(seed = SEED, tries = 2000)

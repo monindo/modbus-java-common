@@ -3,6 +3,17 @@
 The changes in each released version of this library, the most recent first. Each version also has a release page on
 GitHub, with how to get the files and how to verify them.
 
+## 0.2.1 - 2026-12-27
+
+- Security: on an RTU line with several slaves, the decoder of a slave no longer reads the response of another slave as a
+  request. Before, it could then take a valid frame in the data of that response as a command.
+- Correction: a slave no longer loses a request that follows the exception response of another slave without a silence.
+- Correction: the responses of other slaves no longer count as checksum errors.
+- Compatibility: the packages for applications did not change. The correction has an effect on modbus-server only.
+- Documentation: the page about the codecs tells how the decoder of a slave follows a shared line.
+- Documentation: the issue form for protocol anomalies takes the anomaly report only. Send a report of `modbus probe` by
+  e-mail: it holds the address and the values of a device.
+
 ## 0.2.0 - 2026-12-25
 
 - Failures: `ModbusException.delivery()` tells if the request was not sent, was answered, or has an unknown result.

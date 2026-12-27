@@ -85,6 +85,29 @@ public final class SerialLink {
     public SerialLink(SerialChannel channel, SerialMode mode, SerialSettings settings,
             RtuDecoder.Direction direction, Duration silence, Duration asciiGap, Duration beforeSend, boolean echo,
             Events events) {
+        this(channel, mode, settings, new RtuDecoder(direction), silence, asciiGap, beforeSend, echo, events);
+    }
+
+    /**
+     * Creates the link of a slave. The caller opens and closes the channel. Other slaves can share the line: the link
+     * does not take their responses for requests.
+     *
+     * @param channel  the line
+     * @param mode     RTU or ASCII
+     * @param settings the line settings
+     * @param units    the slave addresses of this side, 1 to 247
+     * @param silence  the silence that ends an incomplete RTU frame
+     * @param asciiGap the longest time between two ASCII characters
+     * @param events   the counters
+     * @throws IllegalArgumentException if a unit is not a slave address
+     */
+    public SerialLink(SerialChannel channel, SerialMode mode, SerialSettings settings, Set<UnitId> units,
+            Duration silence, Duration asciiGap, Events events) {
+        this(channel, mode, settings, RtuDecoder.ofSlave(units), silence, asciiGap, Duration.ZERO, false, events);
+    }
+
+    private SerialLink(SerialChannel channel, SerialMode mode, SerialSettings settings, RtuDecoder rtu,
+            Duration silence, Duration asciiGap, Duration beforeSend, boolean echo, Events events) {
         long frameDelayNanos = settings.interFrameDelay().toNanos();
         this.channel = channel;
         this.mode = mode;
@@ -92,7 +115,7 @@ public final class SerialLink {
         this.echo = echo;
         this.silenceNanos = Math.max(silence.toNanos(), frameDelayNanos);
         this.asciiGapNanos = asciiGap.toNanos();
-        this.rtu = new RtuDecoder(direction);
+        this.rtu = rtu;
         this.events = events;
     }
 
@@ -283,6 +306,15 @@ public final class SerialLink {
      */
     public long checksumErrors() {
         return reportedChecksum;
+    }
+
+    /**
+     * Counts the RTU responses of other slaves that passed on the line of a slave. {@link #poll} does not give them.
+     *
+     * @return the number since the link was created
+     */
+    public long passedResponses() {
+        return rtu.passedResponses();
     }
 
     private void report() {

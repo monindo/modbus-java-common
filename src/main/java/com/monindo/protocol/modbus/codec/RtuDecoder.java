@@ -1,9 +1,11 @@
 package com.monindo.protocol.modbus.codec;
 
+import com.monindo.protocol.modbus.UnitId;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Finds RTU frames in a byte stream. It does not depend on the silences between frames: it takes the expected length
@@ -16,6 +18,22 @@ import java.util.Objects;
  *
  * <p>Data must not become a command. The decoder never takes a frame from inside a frame that is still arriving, or
  * from wholly inside a frame whose CRC failed. The price is that a frame which noise hides this way is lost.
+ *
+ * <h2 id="shared">A slave on a shared line</h2>
+ * A slave also receives the responses of the other slaves of its line. A response has another layout than a request,
+ * and its data must not become a command either. The decoder of {@link #ofSlave(Set)} follows the dialogue of the
+ * line:
+ * <ul>
+ *   <li>After a request to another slave, it expects the response of that slave. It takes this response as one frame
+ *       and does not give it: see {@link #passedResponses()}.</li>
+ *   <li>A slave that does not answer gets a request again. The decoder knows such a request from the awaited
+ *       response by its content: the byte count that the response must have, or a request that is longer than its
+ *       response. It never takes a short frame from the start of a longer one.</li>
+ *   <li>A frame for another slave that is not a valid request can be a response whose request was lost. The decoder
+ *       then tries the layout of a response.</li>
+ *   <li>A frame for one of its own addresses is always a request: this side sends the responses of these
+ *       addresses.</li>
+ * </ul>
  *
  * <p>Not thread-safe: one reader uses one decoder.
  */
@@ -32,8 +50,17 @@ public final class RtuDecoder {
     private static final int NEED_MORE = -1;
     private static final int UNKNOWN = -2;
     private static final int IMPOSSIBLE = -3;
+    private static final int NOBODY = -1;
+    private static final int EXCEPTION_FLAG = 0x80;
+    private static final Direction[] NO_LAYOUT = {};
+    private static final Direction[] REQUEST_ONLY = {Direction.REQUEST};
+    private static final Direction[] RESPONSE_ONLY = {Direction.RESPONSE};
+    private static final Direction[] REQUEST_FIRST = {Direction.REQUEST, Direction.RESPONSE};
+    private static final Direction[] RESPONSE_FIRST = {Direction.RESPONSE, Direction.REQUEST};
 
     private final Direction direction;
+    /** By address: {@code true} for a slave of this side. {@code null} if the other slaves are not followed. */
+    private final boolean[] own;
     private final byte[] buffer = new byte[Limits.RTU_ADU_MAX];
     private int size;
     /** Set after an error, until a frame or a silence: the head of the buffer is not trusted. */
@@ -44,14 +71,45 @@ public final class RtuDecoder {
     private long checksumErrors;
     private long wrongChecks;
     private long discardedBytes;
+    private long passedResponses;
+    /** The other slave whose response can come next, or {@link #NOBODY}, and the function of its request. */
+    private int answering = NOBODY;
+    private int asked;
+    /** The byte count that this response must have. No response has it if the request does not tell it. */
+    private int count;
 
     /**
-     * Creates a decoder.
+     * Creates a decoder for a stream that carries one side of the dialogue only.
      *
      * @param direction the side that the stream carries
      */
     public RtuDecoder(Direction direction) {
         this.direction = Objects.requireNonNull(direction, "direction");
+        this.own = null;
+    }
+
+    private RtuDecoder(boolean[] own) {
+        this.direction = Direction.REQUEST;
+        this.own = own;
+    }
+
+    /**
+     * Creates the decoder of a slave, for a line that other slaves can share: see
+     * {@linkplain ##shared A slave on a shared line}. It gives the requests of the master, for all addresses.
+     *
+     * @param units the slave addresses of this side, 1 to 247: their responses never come from the line
+     * @return the decoder
+     * @throws IllegalArgumentException if a unit is not a slave address
+     */
+    public static RtuDecoder ofSlave(Set<UnitId> units) {
+        boolean[] own = new boolean[Limits.SERIAL_ADDRESS_MAX + 1];
+        for (UnitId unit : units) {
+            if (!unit.isSerialSlave()) {
+                throw new IllegalArgumentException("not a slave address: " + unit.value());
+            }
+            own[unit.value()] = true;
+        }
+        return new RtuDecoder(own);
     }
 
     /**
@@ -83,30 +141,50 @@ public final class RtuDecoder {
      */
     public List<SerialFrame> endOfFrame() {
         List<SerialFrame> frames = new ArrayList<>();
-        if (size >= Limits.RTU_ADU_MIN && size > distrusted && (buffer[0] & 0xFF) <= Limits.SERIAL_ADDRESS_MAX) {
-            int expected = expectedLength(0, size);
-            if ((expected == size || expected == UNKNOWN) && RtuFramer.crcMatches(buffer, 0, size)) {
-                frames.add(frame(size));
-                size = 0;
+        boolean awaited = size >= 2 && awaited();
+        // All the bytes are here: the order of the layouts decides only who the frame is from.
+        Direction[] layouts = size < Limits.RTU_ADU_MIN ? NO_LAYOUT : awaited ? RESPONSE_FIRST : layouts();
+        if (size > distrusted && layouts.length > 0 && (buffer[0] & 0xFF) <= Limits.SERIAL_ADDRESS_MAX
+                && RtuFramer.crcMatches(buffer, 0, size)) {
+            // The layout that gives this length comes before a layout that gives none.
+            Direction layout = whole(layouts, size);
+            if (layout == null) {
+                layout = whole(layouts, UNKNOWN);
+            }
+            if (layout != null) {
+                take(layout, size, frames);
             }
         }
         if (size > 0) {
             if (!errorCounted) {
                 checksumErrors++;
-                int expected = size < Limits.RTU_ADU_MIN ? NEED_MORE : expectedLength(0, size);
-                if (expected == size || expected == UNKNOWN) {
+                if (whole(layouts, size) != null || whole(layouts, UNKNOWN) != null) {
                     wrongChecks++;
                 }
             }
             discardedBytes += size;
+            if (awaited) {
+                answering = NOBODY;
+            }
         }
         clear();
         return frames;
     }
 
+    /** The first layout for which the buffered bytes have this length, or {@code null}. */
+    private Direction whole(Direction[] layouts, int length) {
+        for (Direction layout : layouts) {
+            if (expectedLength(layout) == length) {
+                return layout;
+            }
+        }
+        return null;
+    }
+
     /** Drops the buffered bytes, for example before a master sends a request. */
     public void reset() {
         discardedBytes += size;
+        answering = NOBODY;
         clear();
     }
 
@@ -146,37 +224,134 @@ public final class RtuDecoder {
         return discardedBytes;
     }
 
+    /**
+     * Counts the responses of other slaves that passed on a shared line. The decoder does not give them.
+     *
+     * @return the count; always 0 unless the decoder comes from {@link #ofSlave(Set)}
+     */
+    public long passedResponses() {
+        return passedResponses;
+    }
+
     private void extract(List<SerialFrame> frames) {
         while (size > 0) {
             if ((buffer[0] & 0xFF) > Limits.SERIAL_ADDRESS_MAX) {
                 skip();
                 continue;
             }
-            int expected = expectedLength(0, size);
-            if (expected == IMPOSSIBLE || expected == UNKNOWN && searching
-                    || expected > 0 && expected <= distrusted && size >= expected) {
-                skip();
-            } else if (expected == NEED_MORE || expected == UNKNOWN || size < expected) {
+            if (size < 2) {
                 return;
-            } else if (RtuFramer.crcMatches(buffer, 0, expected)) {
-                frames.add(frame(expected));
-                remove(expected);
-                searching = false;
-                errorCounted = false;
-            } else {
-                if (!errorCounted) {
-                    checksumErrors++;
-                    wrongChecks++;
-                    errorCounted = true;
-                    distrusted = expected;
-                }
-                skip();
             }
+            // A layout is tried only when the layouts before it failed: a short frame of a later layout is never taken
+            // from the start of a longer frame of an earlier one.
+            int inside = distrusted;
+            int failed = 0;
+            boolean wait = false;
+            boolean taken = false;
+            boolean noLength = false;
+            Direction[] layouts = layouts();
+            for (int i = 0; i < layouts.length && !wait && !taken; i++) {
+                int expected = expectedLength(layouts[i]);
+                if (expected == UNKNOWN) {
+                    noLength |= i == 0;
+                } else if (expected == NEED_MORE || expected > inside && size < expected) {
+                    wait = true;
+                } else if (expected > inside && RtuFramer.crcMatches(buffer, 0, expected)) {
+                    take(layouts[i], expected, frames);
+                    taken = true;
+                } else if (expected > inside) {
+                    failed = expected;
+                    inside = expected;
+                }
+            }
+            if (taken) {
+                continue;
+            }
+            if (wait || noLength && !searching) {
+                // More bytes can complete the frame, or only the silence of the line ends it.
+                return;
+            }
+            if (failed > 0 && !errorCounted) {
+                checksumErrors++;
+                wrongChecks++;
+                errorCounted = true;
+                distrusted = failed;
+            }
+            if (awaited()) {
+                // The dialogue with this slave is lost: its next frame is a frame like any other.
+                answering = NOBODY;
+            }
+            skip();
         }
     }
 
-    private SerialFrame frame(int length) {
-        return RtuFramer.decode(Arrays.copyOf(buffer, length));
+    /**
+     * The layouts that the frame at the head of the buffer can have, the most probable first. The buffer holds at
+     * least the address and the function code.
+     */
+    private Direction[] layouts() {
+        int address = buffer[0] & 0xFF;
+        if (own == null || address == 0 || address > Limits.SERIAL_ADDRESS_MAX || own[address]) {
+            return direction == Direction.REQUEST ? REQUEST_ONLY : RESPONSE_ONLY;
+        }
+        return awaited() && !requestAgain() ? RESPONSE_FIRST : REQUEST_FIRST;
+    }
+
+    /** Tells if the frame at the head of the buffer can be the response that the decoder expects. */
+    private boolean awaited() {
+        int function = buffer[1] & 0xFF;
+        return (buffer[0] & 0xFF) == answering && (function == asked || function == (asked | EXCEPTION_FLAG));
+    }
+
+    /**
+     * Tells if the content of an awaited frame shows a request and not the response: the same request can come again
+     * when the slave did not answer. The longer layout must come first, because a short frame is never taken from
+     * the start of a longer one.
+     */
+    private boolean requestAgain() {
+        int function = buffer[1] & 0xFF;
+        return switch (function) {
+            // The byte count of the response comes from the quantity of the request.
+            case 1, 2, 3, 4 -> size > 2 && (buffer[2] & 0xFF) != count;
+            // The response has 8 bytes. A request is longer, and its byte count agrees with its quantity.
+            case 15 -> size < 7 || (buffer[6] & 0xFF) == (word(4) + 7) / 8;
+            case 16 -> size < 7 || (buffer[6] & 0xFF) == 2 * word(4);
+            case 23 -> size < 11 || (buffer[2] & 0xFF) != count
+                    || (buffer[10] & 0xFF) == 2 * word(8) && (buffer[10] & 0xFF) + 8 > count;
+            default -> false;
+        };
+    }
+
+    private int word(int at) {
+        return (buffer[at] & 0xFF) << 8 | buffer[at + 1] & 0xFF;
+    }
+
+    /** Takes the first {@code length} bytes as a frame of this layout. The CRC is good. */
+    private void take(Direction layout, int length, List<SerialFrame> frames) {
+        SerialFrame frame = RtuFramer.decode(Arrays.copyOf(buffer, length));
+        if (layout == direction) {
+            frames.add(frame);
+            if (own != null) {
+                // The response of another slave follows its request. Nobody answers a broadcast.
+                int address = frame.address().value();
+                answering = address == 0 || own[address] ? NOBODY : address;
+                asked = buffer[1] & 0xFF;
+                int quantity = length >= 6 ? word(4) : -1;
+                count = switch (asked) {
+                    case 1, 2 -> (quantity + 7) / 8;
+                    case 3, 4, 23 -> 2 * quantity;
+                    default -> -1;
+                };
+            }
+        } else {
+            passedResponses++;
+            if (frame.address().value() == answering) {
+                answering = NOBODY;
+            }
+        }
+        remove(length);
+        searching = false;
+        errorCounted = false;
     }
 
     /** Drops the first byte and starts to search. */
@@ -199,15 +374,15 @@ public final class RtuDecoder {
         distrusted = Math.max(0, distrusted - count);
     }
 
-    /** The length of the frame that starts at {@code from}, or a negative marker. */
-    private int expectedLength(int from, int available) {
-        if (available < 2) {
-            return NEED_MORE;
-        }
-        int function = buffer[from + 1] & 0xFF;
-        int length = direction == Direction.REQUEST
-                ? requestLength(from, available, function)
-                : responseLength(from, available, function);
+    /**
+     * The length that a layout gives to the frame at the head of the buffer, or a negative marker. The buffer holds
+     * at least the address and the function code.
+     */
+    private int expectedLength(Direction layout) {
+        int function = buffer[1] & 0xFF;
+        int length = layout == Direction.REQUEST
+                ? requestLength(0, size, function)
+                : responseLength(0, size, function);
         return length > Limits.RTU_ADU_MAX ? IMPOSSIBLE : length;
     }
 

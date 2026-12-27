@@ -68,6 +68,16 @@ The decoder takes the expected length of a frame from its function code, and the
 
 The decoder does not measure time. The caller reports a silence with `endOfFrame()`.
 
+The decoder of a slave (`RtuDecoder.ofSlave`) is for a line that other slaves share. Their responses also arrive, and
+a response has another layout than a request.
+
+| Case | Behaviour |
+|---|---|
+| A request to another slave | the decoder gives it, and then expects the response of that slave |
+| The response of another slave | the decoder takes it as one frame, counts it and does not give it |
+| The same request again, because that slave did not answer | the decoder gives it again |
+| A frame for an address of this slave | always a request |
+
 ## ASCII frame search
 
 A `:` always starts a new frame. The characters are `0` to `9` and `A` to `F`. Lower-case letters are not accepted.
