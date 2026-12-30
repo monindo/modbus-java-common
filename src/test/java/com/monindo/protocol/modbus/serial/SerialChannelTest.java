@@ -12,6 +12,8 @@ import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.time.Duration;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -96,6 +98,45 @@ class SerialChannelTest {
                         Thread.onSpinWait();
                     }
                 });
+            }
+        }
+    }
+
+    /** A peer that never stops cannot hold the caller: one call drops a limited number of bytes. */
+    @Test
+    void discardInputOfASocketChannelDropsALimitedNumberOfBytes() throws Exception {
+        try (ServerSocket server = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
+                SocketSerialChannel channel = SocketSerialChannel.connectTo(
+                        new InetSocketAddress("127.0.0.1", server.getLocalPort()), SECOND)) {
+            channel.open(SerialSettings.DEFAULT);
+            try (Socket peer = server.accept()) {
+                AtomicBoolean stop = new AtomicBoolean();
+                AtomicLong sent = new AtomicLong();
+                Thread talker = new Thread(() -> {
+                    byte[] block = new byte[8192];
+                    try {
+                        while (!stop.get()) {
+                            peer.getOutputStream().write(block);
+                            sent.addAndGet(block.length);
+                        }
+                        peer.shutdownOutput();
+                    } catch (IOException e) {
+                        // The test ended.
+                    }
+                });
+                talker.start();
+                byte[] buffer = new byte[8192];
+                long read = channel.read(buffer, 0, 1, SECOND);
+                channel.discardInput();
+                stop.set(true);
+                try {
+                    while (true) {
+                        read += channel.read(buffer, 0, buffer.length, SECOND);
+                    }
+                } catch (IOException closedByThePeer) {
+                    talker.join();
+                }
+                assertThat(sent.get() - read).isBetween(1L, (long) SocketSerialChannel.DISCARD_MAX);
             }
         }
     }

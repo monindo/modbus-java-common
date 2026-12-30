@@ -24,6 +24,9 @@ import java.util.Objects;
  */
 public final class SocketSerialChannel implements SerialChannel {
 
+    /** The most bytes that one {@link #discardInput} drops, so that a peer that never stops cannot hold it. */
+    static final int DISCARD_MAX = 64 * 1024;
+
     private final InetSocketAddress remote;
     private final Duration connectTimeout;
     private volatile Socket socket;
@@ -104,14 +107,22 @@ public final class SocketSerialChannel implements SerialChannel {
         current.getOutputStream().flush();
     }
 
+    /**
+     * Drops the bytes that nobody read, at most {@value #DISCARD_MAX} on each call.
+     *
+     * @throws IOException if the connection fails, or if the channel is not open
+     */
     @Override
     public void discardInput() throws IOException {
         InputStream in = connected().getInputStream();
-        byte[] sink = new byte[256];
-        for (int left = in.available(); left > 0; left = in.available()) {
-            if (in.read(sink, 0, Math.min(left, sink.length)) < 0) {
+        byte[] sink = new byte[4096];
+        int dropped = 0;
+        for (int left = in.available(); left > 0 && dropped < DISCARD_MAX; left = in.available()) {
+            int count = in.read(sink, 0, Math.min(Math.min(left, sink.length), DISCARD_MAX - dropped));
+            if (count < 0) {
                 return;
             }
+            dropped += count;
         }
     }
 

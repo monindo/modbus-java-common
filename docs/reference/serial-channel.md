@@ -60,3 +60,6 @@ standard. It has no authentication and no encryption.
 | `UdpSerialChannel.listen(address, senders)` | receives datagrams from accepted addresses and answers the last one |
 
 An address filter does not authenticate a UDP sender, because a sender can use a false address.
+
+One `discardInput()` drops at most 64 KiB over TCP and at most 64 datagrams over UDP. Thus a peer that does not stop
+sending cannot hold the caller.

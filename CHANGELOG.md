@@ -3,6 +3,14 @@
 The changes in each released version of this library, the most recent first. Each version also has a release page on
 GitHub, with how to get the files and how to verify them.
 
+## 0.2.2 - 2026-12-30
+
+- Security: one `discardInput()` of `SocketSerialChannel` now drops at most 64 KiB. Before, a peer that did not stop
+  sending could hold the thread of the line.
+- Compatibility: when more than 64 KiB wait, one call leaves the rest. The UDP channel already had a limit of 64
+  datagrams.
+- Documentation: the reference page of the serial channels gives both limits.
+
 ## 0.2.1 - 2026-12-27
 
 - Security: on an RTU line with several slaves, the decoder of a slave no longer reads the response of another slave as a
